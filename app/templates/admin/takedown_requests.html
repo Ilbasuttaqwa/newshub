@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Audit konten</p>
+    <h1>{{ page_title }}</h1>
+    <p>Permintaan yang masuk harus ditinjau dan ditindaklanjuti segera.</p>
+</section>
+{% if requests %}
+<div class="table-wrap">
+    <table class="data-table">
+        <thead><tr><th>Tanggal</th><th>Kontak</th><th>URL</th><th>Alasan</th><th>Tindakan</th></tr></thead>
+        <tbody>
+        {% for request_item in requests %}
+        <tr>
+            <td>{{ request_item.created_at.isoformat() }}</td>
+            <td><a href="mailto:{{ request_item.contact_email }}">{{ request_item.contact_email }}</a></td>
+            <td><a href="{{ request_item.item_url }}" target="_blank" rel="noopener noreferrer">{{ request_item.item_url }}</a></td>
+            <td>{{ request_item.reason }}</td>
+            <td>
+                <form method="post" action="{{ url_for('admin.resolve_takedown_request', request_id=request_item.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Tandai selesai + hapus</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state"><h2>Tidak ada permintaan tertunda</h2><p>Permintaan baru akan ditampilkan di sini.</p></div>
+{% endif %}
+{% endblock %}

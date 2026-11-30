@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Audit agregator</p>
+    <h1>{{ page_title }}</h1>
+    <p>Riwayat 100 pemeriksaan feed terbaru.</p>
+</section>
+{% if logs %}
+<div class="table-wrap">
+    <table class="data-table">
+        <thead><tr><th>Waktu</th><th>Sumber</th><th>Status</th><th>Ringkasan</th></tr></thead>
+        <tbody>
+        {% for log in logs %}
+        <tr>
+            <td>{{ log.started_at.isoformat() }}</td>
+            <td>{{ log.source.name }}</td>
+            <td>{{ log.status }}</td>
+            <td>{{ log.message }}{% if log.item_count %} ({{ log.item_count }} item){% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state"><h2>Belum ada log</h2><p>Log akan muncul setelah sumber diuji atau cron berjalan.</p></div>
+{% endif %}
+{% endblock %}

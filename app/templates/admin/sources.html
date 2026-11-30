@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Panel admin</p>
+    <h1>{{ page_title }}</h1>
+    <p>Sumber baru selalu nonaktif. Verifikasi robots.txt dan ketentuan sebelum mengaktifkan.</p>
+</section>
+<nav class="admin-links" aria-label="Navigasi admin">
+    <a class="button-link" href="{{ url_for('admin.create_source') }}">Tambah sumber RSS</a>
+    <a href="{{ url_for('admin.fetch_logs') }}">Log pengambilan</a>
+    <a href="{{ url_for('admin.takedown_requests') }}">Permintaan penghapusan</a>
+</nav>
+{% if sources %}
+<div class="table-wrap">
+    <table class="data-table">
+        <thead><tr><th>Sumber</th><th>Status/izin</th><th>Interval</th><th>Tindakan</th></tr></thead>
+        <tbody>
+        {% for source in sources %}
+        <tr>
+            <td>
+                <strong>{{ source.name }}</strong>
+                <a class="table-url" href="{{ source.feed_url }}" target="_blank" rel="noopener noreferrer">{{ source.feed_url }}</a>
+                <span class="table-status">{{ source.last_status }}</span>
+            </td>
+            <td>
+                <span>{{ "Aktif" if source.enabled else "Nonaktif" }}</span><br>
+                <span>{{ "Izin diverifikasi" if source.permission_verified else "Izin belum diverifikasi" }}</span><br>
+                <span>{{ "Robots mengizinkan" if source.robots_allowed else "Robots belum diperiksa/menolak" }}</span>
+            </td>
+            <td>{{ source.fetch_interval_minutes }} menit<br>Gagal: {{ source.fail_count }}</td>
+            <td class="action-cell">
+                <a href="{{ url_for('admin.edit_source', source_id=source.id) }}">Edit</a>
+                <form method="post" action="{{ url_for('admin.test_source', source_id=source.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Uji feed</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.toggle_source', source_id=source.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">{{ "Nonaktifkan" if source.enabled else "Aktifkan" }}</button>
+                </form>
+                <form method="post" action="{{ url_for('admin.takedown_source', source_id=source.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="danger-button" type="submit">Takedown + hapus item</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <h2>Belum ada sumber</h2>
+    <p>Tambahkan RSS/Atom resmi setelah robots.txt dan hak publikasinya diverifikasi.</p>
+</div>
+{% endif %}
+{% endblock %}

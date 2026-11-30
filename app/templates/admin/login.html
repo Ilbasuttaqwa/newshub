@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Area pengelola</p>
+    <h1>{{ page_title }}</h1>
+    <p>Masuk untuk mengelola sumber RSS dan permintaan pembaca.</p>
+</section>
+<section class="form-panel narrow-panel">
+    {% if setup_required %}
+    <div class="notice" role="status">
+        Kredensial admin belum dikonfigurasi. Atur ADMIN_USERNAME dan ADMIN_PASSWORD_HASH di environment.
+    </div>
+    {% endif %}
+    <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="form-field">
+            {{ form.username.label }}
+            {{ form.username(autocomplete="username", required=true) }}
+            {% for error in form.username.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="form-field">
+            {{ form.password.label }}
+            {{ form.password(autocomplete="current-password", required=true) }}
+            {% for error in form.password.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        {{ form.submit(class="button-link") }}
+    </form>
+</section>
+{% endblock %}
