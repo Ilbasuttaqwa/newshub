@@ -18,6 +18,7 @@ class AppConfigTest(unittest.TestCase):
 
         self.assertEqual(app.config["APP_ENV"], "testing")
         self.assertEqual(app.test_client().get("/health").json["status"], "ok")
+        self.assertFalse(app.config["DETIK_FEED_ENABLED"])
 
     def test_production_requires_runtime_secrets_and_redis(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -65,6 +66,22 @@ class AppConfigTest(unittest.TestCase):
                     "CACHE_REDIS_URL": "redis://localhost:6379/0",
                     "NEWS_API_KEY": "test-key",
                     "DETIK_FEED_ENABLED": True,
+                },
+            )
+
+    def test_production_requires_contact_inside_aggregator_user_agent(self):
+        with self.assertRaisesRegex(RuntimeError, "mencantumkan kontak"):
+            create_app(
+                config_name="production",
+                test_config={
+                    "SECRET_KEY": "test-secret",
+                    "REDIS_URL": "redis://localhost:6379/0",
+                    "CACHE_REDIS_URL": "redis://localhost:6379/0",
+                    "NEWS_API_KEY": "test-key",
+                    "DETIK_FEED_ENABLED": True,
+                    "DETIK_PERMISSION_VERIFIED": True,
+                    "AGGREGATOR_USER_AGENT": "NewsHubBot/1.0",
+                    "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
                 },
             )
 

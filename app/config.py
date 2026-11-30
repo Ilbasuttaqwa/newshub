@@ -74,8 +74,8 @@ class TestConfig(Config):
         config.update(
             {
                 "TESTING": True,
-                "DETIK_FEED_ENABLED": True,
-                "DETIK_PERMISSION_VERIFIED": True,
+                "DETIK_FEED_ENABLED": False,
+                "DETIK_PERMISSION_VERIFIED": False,
                 "AGGREGATOR_USER_AGENT": (
                     "NewsHubBot/1.0 (+https://example.test/bot; "
                     "tests@example.test)"
@@ -128,9 +128,14 @@ def validate_config(config: Mapping[str, object]) -> None:
     if config.get("DETIK_FEED_ENABLED"):
         if not config.get("DETIK_PERMISSION_VERIFIED"):
             missing.append("DETIK_PERMISSION_VERIFIED")
-        for name in ("AGGREGATOR_USER_AGENT", "AGGREGATOR_CONTACT_EMAIL"):
-            if not isinstance(config.get(name), str) or not config[name].strip():
-                missing.append(name)
+        user_agent = config.get("AGGREGATOR_USER_AGENT")
+        contact = config.get("AGGREGATOR_CONTACT_EMAIL")
+        if not isinstance(user_agent, str) or not user_agent.strip():
+            missing.append("AGGREGATOR_USER_AGENT")
+        if not isinstance(contact, str) or not contact.strip():
+            missing.append("AGGREGATOR_CONTACT_EMAIL")
+        elif not isinstance(user_agent, str) or contact not in user_agent:
+            missing.append("AGGREGATOR_USER_AGENT (harus mencantumkan kontak)")
     if config.get("NEWS_API_PRODUCTION_ALLOWED") and not str(
         config.get("NEWS_API_KEY", "")
     ).strip():

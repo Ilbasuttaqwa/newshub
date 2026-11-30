@@ -13,7 +13,7 @@ from .request import NewsAPIError
 
 
 def create_app(test_config=None, *, config_name=None):
-    environment = config_name or os.getenv("APP_ENV", "development").lower()
+    environment = (config_name or os.getenv("APP_ENV", "development")).lower()
     if (
         config_name is None
         and not os.getenv("APP_ENV")
