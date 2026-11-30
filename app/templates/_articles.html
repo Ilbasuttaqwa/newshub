@@ -1,0 +1,36 @@
+{% if articles %}
+<section class="article-grid" aria-label="{{ page_title }}">
+    {% for article in articles %}
+    <article class="article-card">
+        {% if article.urlToImage %}
+        <img class="article-image" src="{{ article.urlToImage }}" alt="" loading="lazy" decoding="async">
+        {% else %}
+        <div class="article-image image-placeholder" aria-hidden="true"><span>NH</span></div>
+        {% endif %}
+        <div class="article-content">
+            <p class="article-source">{{ article.source.name }}</p>
+            {% if article.url %}
+            <h2 class="article-title"><a href="{{ article.url }}" target="_blank" rel="noopener noreferrer">{{ article.title }}</a></h2>
+            {% else %}
+            <h2 class="article-title">{{ article.title }}</h2>
+            {% endif %}
+            {% if article.description %}
+            <p class="article-description">{{ article.description }}</p>
+            {% endif %}
+            <div class="article-meta">
+                <span>{{ article.author }}</span>
+                {% if article.publishedAt %}
+                <time datetime="{{ article.publishedAt }}">{{ article.publishedAt[:10] }}</time>
+                {% endif %}
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+<div class="empty-state">
+    <span class="empty-icon" aria-hidden="true">✦</span>
+    <h2>Belum ada berita</h2>
+    <p>Berita untuk kategori ini belum tersedia. Silakan periksa kembali nanti.</p>
+</div>
+{% endif %}

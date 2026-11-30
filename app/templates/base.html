@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Ringkasan berita terbaru dari berbagai sumber terpercaya.">
+    <meta name="theme-color" content="#10141b">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='assets/css/style.css') }}">
+    <title>{% if page_title %}{{ page_title }} · {% endif %}News Hub</title>
+</head>
+<body>
+    <header class="site-header">
+        <nav class="navigation container" aria-label="Navigasi utama">
+            <a class="brand" href="{{ url_for('news.home') }}" aria-label="News Hub home">
+                <span class="brand-mark">N</span>
+                <span>News<span class="brand-accent">Hub</span></span>
+            </a>
+            <div class="nav-links">
+                <a href="{{ url_for('news.home') }}">Beranda</a>
+                <a href="{{ url_for('news.headlines') }}">Headline</a>
+                <a href="{{ url_for('news.articles') }}">Jelajahi</a>
+                <a href="{{ url_for('news.detik_news') }}">Detik.com</a>
+                <a href="{{ url_for('news.sources') }}">Sumber</a>
+                <details class="category-menu">
+                    <summary>Kategori <span aria-hidden="true">⌄</span></summary>
+                    <div class="category-options">
+                        <a href="{{ url_for('news.business') }}">Bisnis</a>
+                        <a href="{{ url_for('news.tech') }}">Teknologi</a>
+                        <a href="{{ url_for('news.entertainment') }}">Hiburan</a>
+                        <a href="{{ url_for('news.science') }}">Sains</a>
+                        <a href="{{ url_for('news.sports') }}">Olahraga</a>
+                        <a href="{{ url_for('news.health') }}">Kesehatan</a>
+                    </div>
+                </details>
+            </div>
+            <span class="edition-label"><span class="status-dot"></span> Ringkasan berita Anda</span>
+        </nav>
+    </header>
+
+    <main class="container page-shell">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <a class="brand footer-brand" href="{{ url_for('news.home') }}">
+                <span class="brand-mark">N</span>
+                <span>News<span class="brand-accent">Hub</span></span>
+            </a>
+            <p>Beragam perspektif. Informasi lebih jernih.</p>
+            <span>News Hub · {{ current_year }}</span>
+        </div>
+    </footer>
+</body>
+</html>

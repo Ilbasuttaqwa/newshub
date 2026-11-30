@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Sorotan hari ini</p>
+    <h1>{{ page_title }}</h1>
+    <p>{{ page_intro }}</p>
+</section>
+{% include "_articles.html" %}
+{% endblock %}

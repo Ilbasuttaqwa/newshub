@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Kenali penerbit berita</p>
+    <h1>{{ page_title }}</h1>
+    <p>{{ page_intro }}</p>
+</section>
+{% if source_error %}
+<div class="notice" role="status">
+    <strong>Daftar penerbit belum dimuat.</strong> {{ source_error }}
+</div>
+{% endif %}
+{% if sources %}
+<section class="source-grid" aria-label="{{ page_title }}">
+    {% for source in sources %}
+    <article class="source-card">
+        <div class="source-icon" aria-hidden="true">{{ source.name[:1] }}</div>
+        <div>
+            <h2>{{ source.name }}</h2>
+            <p>{{ source.description or "Informasi dan perspektif dari penerbit berita." }}</p>
+            {% if source.url %}
+            <a href="{{ source.url }}" target="_blank" rel="noopener noreferrer">Kunjungi penerbit <span aria-hidden="true">↗</span></a>
+            {% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+<div class="empty-state">
+    <span class="empty-icon" aria-hidden="true">✦</span>
+    <h2>Sumber berita belum tersedia</h2>
+    <p>Informasi penerbit belum tersedia saat ini. Silakan coba kembali nanti.</p>
+</div>
+{% endif %}
+<section class="publisher-section">
+    <h2>Situs berita pilihan</h2>
+    <p class="section-description">Buka situs resmi untuk membaca berita dari penerbit lokal.</p>
+    <div class="source-grid">
+        {% for publisher in publishers %}
+        <article class="source-card">
+            <div class="source-icon" aria-hidden="true">{{ publisher.name[:1] }}</div>
+            <div>
+                <h2>{{ publisher.name }}</h2>
+                <p>{{ publisher.description }}</p>
+                <a href="{{ publisher.url }}" target="_blank" rel="noopener noreferrer">Kunjungi situs <span aria-hidden="true">↗</span></a>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

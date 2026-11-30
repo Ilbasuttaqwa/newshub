@@ -1,0 +1,205 @@
+from contextlib import ExitStack
+import unittest
+from unittest.mock import Mock, patch
+
+from app import create_app
+from app.models import Articles
+from app.request import NewsAPIError, businessArticles, get_news_source, techArticles
+
+
+class NewsRequestTest(unittest.TestCase):
+    def setUp(self):
+        self.api_key = f"test-key-{self._testMethodName}"
+        self.app = create_app(
+            {"TESTING": True, "NEWS_API_KEY": self.api_key}
+        )
+        self.client = self.app.test_client()
+
+    @patch("app.request.requests.get")
+    def test_category_articles_are_normalized_and_use_timeout(self, get):
+        sources_response = Mock()
+        sources_response.json.return_value = {
+            "status": "ok",
+            "sources": [{"id": "test-source", "name": "Test News"}],
+        }
+        articles_response = Mock()
+        articles_response.json.return_value = {
+            "status": "ok",
+            "articles": [
+                {
+                    "source": {"id": "test-source", "name": "Test News"},
+                    "title": "A test story",
+                    "url": "https://example.com/story",
+                    "publishedAt": "2025-01-02T03:04:05Z",
+                }
+            ],
+        }
+        get.side_effect = [sources_response, articles_response]
+
+        with self.app.app_context():
+            articles = businessArticles()
+            cached_articles = businessArticles()
+
+        self.assertEqual(len(articles), 1)
+        self.assertIsInstance(articles[0], Articles)
+        self.assertEqual(articles[0].source.name, "Test News")
+        self.assertEqual(articles[0].title, "A test story")
+        self.assertEqual(cached_articles[0].title, "A test story")
+        self.assertEqual(get.call_count, 2)
+        sources_call, headlines_call = get.call_args_list
+        self.assertEqual(sources_call.kwargs["params"]["category"], "business")
+        self.assertEqual(sources_call.kwargs["params"]["country"], "id")
+        self.assertEqual(
+            sources_call.kwargs["headers"]["X-Api-Key"], self.api_key
+        )
+        self.assertEqual(headlines_call.kwargs["params"]["sources"], "test-source")
+        self.assertNotIn("country", headlines_call.kwargs["params"])
+        self.assertGreater(headlines_call.kwargs["timeout"][1], 0)
+
+    @patch("app.request.requests.get")
+    def test_publisher_directory_uses_supported_country_filter(self, get):
+        response = Mock()
+        response.json.return_value = {
+            "status": "ok",
+            "sources": [
+                {
+                    "id": "penerbit-uji",
+                    "name": "Penerbit Uji",
+                    "description": "Sumber berita untuk pengujian.",
+                    "url": "https://example.com/",
+                }
+            ],
+        }
+        get.return_value = response
+
+        with self.app.app_context():
+            sources = get_news_source()
+
+        self.assertEqual(sources[0].name, "Penerbit Uji")
+        self.assertEqual(get.call_args.kwargs["params"]["country"], "id")
+        self.assertEqual(
+            get.call_args.kwargs["headers"]["X-Api-Key"], self.api_key
+        )
+        self.assertNotIn("language", get.call_args.kwargs["params"])
+
+    @patch("app.request.requests.get")
+    def test_upstream_error_is_reported(self, get):
+        response = Mock()
+        response.json.return_value = {
+            "status": "error",
+            "message": "API key is invalid",
+        }
+        get.return_value = response
+
+        with self.app.app_context(), self.assertRaisesRegex(
+            NewsAPIError, "menolak permintaan"
+        ):
+            techArticles()
+
+    def test_missing_api_key_returns_helpful_service_error(self):
+        client = create_app({"TESTING": True, "NEWS_API_KEY": ""}).test_client()
+        paths = (
+            "/",
+            "/headlines",
+            "/articles",
+            "/sources",
+            "/category/business",
+            "/category/tech",
+            "/category/entertainment",
+            "/category/science",
+            "/category/sports",
+            "/category/health",
+        )
+
+        for path in paths:
+            with self.subTest(path=path):
+                response = client.get(path)
+                expected_status = 200 if path == "/sources" else 503
+                self.assertEqual(response.status_code, expected_status)
+                if path == "/sources":
+                    self.assertIn(b"NEWS_API_KEY", response.data)
+                    self.assertIn(b"Kompas.com", response.data)
+                    self.assertIn(b"Tribun Jatim", response.data)
+                else:
+                    self.assertIn(b"NEWS_API_KEY", response.data)
+                    self.assertIn(b"tidak tersedia", response.data)
+
+    @patch("app.request.requests.get")
+    def test_homepage_renders_normalized_article(self, get):
+        sources_response = Mock()
+        sources_response.json.return_value = {
+            "status": "ok",
+            "sources": [{"id": "homepage-source", "name": "Test News"}],
+        }
+        articles_response = Mock()
+        articles_response.json.return_value = {
+            "status": "ok",
+            "articles": [
+                {
+                    "source": {"name": "Test News"},
+                    "title": "A story from the homepage",
+                    "description": "A short summary.",
+                    "url": "https://example.com/home-story",
+                    "urlToImage": "",
+                    "publishedAt": "2025-01-02T03:04:05Z",
+                }
+            ],
+        }
+        get.side_effect = [sources_response, articles_response]
+
+        page = self.client.get("/")
+
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"A story from the homepage", page.data)
+        self.assertIn(b"Test News", page.data)
+
+    def test_health_check_does_not_depend_on_newsapi(self):
+        response = self.client.get("/health")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json, {"status": "ok"})
+
+    def test_every_content_route_renders_in_indonesian(self):
+        routes = (
+            ("/detik", "get_detik_articles"),
+            ("/", "publishedArticles"),
+            ("/headlines", "topHeadlines"),
+            ("/articles", "randomArticles"),
+            ("/sources", "get_news_source"),
+            ("/category/business", "businessArticles"),
+            ("/category/tech", "techArticles"),
+            ("/category/entertainment", "entArticles"),
+            ("/category/science", "scienceArticles"),
+            ("/category/sports", "sportArticles"),
+            ("/category/health", "healthArticles"),
+        )
+
+        with ExitStack() as stack:
+            for _, fetcher_name in routes:
+                stack.enter_context(
+                    patch(f"app.views.{fetcher_name}", return_value=[])
+                )
+
+            for path, _ in routes:
+                with self.subTest(path=path):
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(b'<html lang="id">', response.data)
+                    if path == "/sources":
+                        self.assertIn(b"Kompas.com", response.data)
+                        self.assertIn(b"Tribun Jatim", response.data)
+
+    def test_static_stylesheet_and_favicon_are_available(self):
+        stylesheet = self.client.get("/static/assets/css/style.css")
+        favicon = self.client.get("/favicon.ico")
+
+        try:
+            self.assertEqual(stylesheet.status_code, 200)
+            self.assertEqual(favicon.status_code, 200)
+        finally:
+            stylesheet.close()
+            favicon.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
