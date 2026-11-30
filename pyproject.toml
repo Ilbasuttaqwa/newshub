@@ -1,0 +1,18 @@
+[tool.pytest.ini_options]
+testpaths = ["app/tests"]
+python_files = ["*_test.py"]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/tests/*"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
