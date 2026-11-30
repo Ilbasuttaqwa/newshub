@@ -1,5 +1,6 @@
 import ipaddress
 import json
+import math
 import socket
 import time
 from dataclasses import dataclass
@@ -10,6 +11,8 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 from flask import current_app, has_app_context
+
+from ..extensions import cache
 
 
 class SafeHTTPError(RuntimeError):
@@ -100,8 +103,8 @@ def _resolve_public_host(hostname: str, port: int) -> None:
         raise SafeHTTPError("Host upstream mengarah ke alamat IP yang tidak publik.")
 
 
-def _request_timeout() -> tuple[float, float]:
-    timeout = _setting("HTTP_TIMEOUT", (3.05, 10))
+def _request_timeout(timeout_override=None) -> tuple[float, float]:
+    timeout = timeout_override or _setting("HTTP_TIMEOUT", (3.05, 10))
     values = timeout if isinstance(timeout, (tuple, list)) else (timeout, timeout)
     if len(values) != 2:
         raise SafeHTTPError("Konfigurasi timeout HTTP tidak valid.")
@@ -151,6 +154,15 @@ def _read_bounded(response, maximum: int) -> bytes:
     return b"".join(chunks)
 
 
+def _reserve_aggregator_request(hostname: str, interval: float) -> None:
+    if interval <= 0:
+        return
+    lock_key = f"aggregator:request-slot:{hostname}"
+    lock_timeout = max(1, math.ceil(interval))
+    while not cache.add(lock_key, True, timeout=lock_timeout):
+        time.sleep(interval)
+
+
 def safe_get(
     url: str,
     *,
@@ -158,12 +170,26 @@ def safe_get(
     params: Mapping[str, object] | None = None,
     headers: Mapping[str, str] | None = None,
     aggregator: bool = False,
+    timeout: tuple[float, float] | None = None,
+    max_retries: int | None = None,
+    max_retry_after_seconds: float | None = None,
 ) -> HTTPResponse:
     """Fetch an allowlisted public URL with bounded redirects, retries, and body size."""
     maximum_bytes = int(_setting("HTTP_MAX_RESPONSE_BYTES", 2 * 1024 * 1024))
     maximum_redirects = min(int(_setting("HTTP_MAX_REDIRECTS", 3)), 3)
-    retries = max(int(_setting("HTTP_MAX_RETRIES", 2)), 0)
-    maximum_retry_after = float(_setting("HTTP_MAX_RETRY_AFTER_SECONDS", 10))
+    retries = max(
+        int(
+            _setting("HTTP_MAX_RETRIES", 2)
+            if max_retries is None
+            else max_retries
+        ),
+        0,
+    )
+    maximum_retry_after = float(
+        _setting("HTTP_MAX_RETRY_AFTER_SECONDS", 10)
+        if max_retry_after_seconds is None
+        else max_retry_after_seconds
+    )
     backoff = max(float(_setting("HTTP_RETRY_BACKOFF", 0.25)), 0)
     aggregator_min_interval = max(
         float(_setting("AGGREGATOR_MIN_REQUEST_INTERVAL_SECONDS", 1)), 0
@@ -185,7 +211,7 @@ def safe_get(
             "User-Agent", str(_setting("HTTP_USER_AGENT", "NewsHub/1.0"))
         )
 
-    timeout = _request_timeout()
+    request_timeout = _request_timeout(timeout)
     retry_statuses = {429, 503}
     redirect_statuses = {301, 302, 303, 307, 308}
     for attempt in range(retries + 1):
@@ -196,23 +222,22 @@ def safe_get(
             _resolve_public_host(
                 hostname, parsed.port or (443 if parsed.scheme == "https" else 80)
             )
+            if aggregator:
+                _reserve_aggregator_request(hostname, aggregator_min_interval)
             try:
                 response = requests.get(
                     current_url,
                     params=current_params,
                     headers=request_headers,
-                    timeout=timeout,
+                    timeout=request_timeout,
                     allow_redirects=False,
                     stream=True,
                 )
             except requests.RequestException as error:
                 if attempt < retries:
                     retry_delay = backoff * (2**attempt)
-                    time.sleep(
-                        max(aggregator_min_interval, retry_delay)
-                        if aggregator
-                        else retry_delay
-                    )
+                    if retry_delay > 0:
+                        time.sleep(retry_delay)
                     break
                 raise SafeHTTPError("Permintaan ke upstream gagal.") from error
 
@@ -225,8 +250,6 @@ def safe_get(
                 if redirect_count == maximum_redirects:
                     raise SafeHTTPError("Jumlah redirect upstream melampaui batas.")
                 current_url = urljoin(current_url, location)
-                if aggregator:
-                    time.sleep(aggregator_min_interval)
                 continue
 
             if response.status_code in retry_statuses and attempt < retries:
@@ -237,11 +260,8 @@ def safe_get(
                 retry_delay = (
                     delay if delay is not None else backoff * (2**attempt)
                 )
-                time.sleep(
-                    max(aggregator_min_interval, retry_delay)
-                    if aggregator
-                    else retry_delay
-                )
+                if retry_delay > 0:
+                    time.sleep(retry_delay)
                 break
 
             try:

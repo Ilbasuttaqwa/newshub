@@ -156,30 +156,38 @@ def validate_config(config: Mapping[str, object]) -> None:
         "REDIS_URL",
         "DATABASE_URL",
         "CRON_SECRET",
+        "SITE_URL",
         "CONTACT_EMAIL",
         "ADMIN_USERNAME",
         "ADMIN_PASSWORD_HASH",
+        "AGGREGATOR_USER_AGENT",
+        "AGGREGATOR_CONTACT_EMAIL",
     )
     missing = [
         name
         for name in required
         if not isinstance(config.get(name), str) or not config[name].strip()
     ]
-    if config.get("DETIK_FEED_ENABLED"):
-        if not config.get("DETIK_PERMISSION_VERIFIED"):
-            missing.append("DETIK_PERMISSION_VERIFIED")
-        user_agent = config.get("AGGREGATOR_USER_AGENT")
-        contact = config.get("AGGREGATOR_CONTACT_EMAIL")
-        if not isinstance(user_agent, str) or not user_agent.strip():
-            missing.append("AGGREGATOR_USER_AGENT")
-        if not isinstance(contact, str) or not contact.strip():
-            missing.append("AGGREGATOR_CONTACT_EMAIL")
-        elif not isinstance(user_agent, str) or contact not in user_agent:
-            missing.append("AGGREGATOR_USER_AGENT (harus mencantumkan kontak)")
+    user_agent = config.get("AGGREGATOR_USER_AGENT")
+    aggregator_contact = config.get("AGGREGATOR_CONTACT_EMAIL")
+    if (
+        isinstance(aggregator_contact, str)
+        and aggregator_contact
+        and isinstance(user_agent, str)
+        and aggregator_contact not in user_agent
+    ):
+        missing.append("AGGREGATOR_USER_AGENT (harus mencantumkan kontak)")
+    if config.get("DETIK_FEED_ENABLED") and not config.get(
+        "DETIK_PERMISSION_VERIFIED"
+    ):
+        missing.append("DETIK_PERMISSION_VERIFIED")
     if config.get("NEWS_API_PRODUCTION_ALLOWED") and not str(
         config.get("NEWS_API_KEY", "")
     ).strip():
         missing.append("NEWS_API_KEY")
+    site_url = str(config.get("SITE_URL", ""))
+    if site_url and not site_url.startswith("https://"):
+        missing.append("SITE_URL (harus HTTPS)")
     database_uri = str(config.get("SQLALCHEMY_DATABASE_URI", ""))
     if database_uri and database_uri.startswith("sqlite:"):
         missing.append("DATABASE_URL (production harus PostgreSQL)")

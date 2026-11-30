@@ -14,7 +14,12 @@ def valid_production_config(**overrides):
         "DATABASE_URL": "postgresql://test:test@localhost/newshub",
         "SQLALCHEMY_DATABASE_URI": "postgresql://test:test@localhost/newshub",
         "CRON_SECRET": "test-cron-secret",
+        "SITE_URL": "https://newshub.example.test",
         "CONTACT_EMAIL": "ops@example.test",
+        "AGGREGATOR_USER_AGENT": (
+            "NewsHubBot/1.0 (+https://example.test; ops@example.test)"
+        ),
+        "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
         "ADMIN_USERNAME": "test-admin",
         "ADMIN_PASSWORD_HASH": generate_password_hash("test-only-password"),
         "NEWS_API_KEY": "test-key",
@@ -64,6 +69,15 @@ class AppConfigTest(unittest.TestCase):
         self.assertEqual(app.config["CACHE_TYPE"], "RedisCache")
         self.assertFalse(app.config["DEBUG"])
         self.assertTrue(app.config["SESSION_COOKIE_SECURE"])
+
+    def test_production_requires_https_site_url(self):
+        with self.assertRaisesRegex(RuntimeError, "SITE_URL \\(harus HTTPS\\)"):
+            create_app(
+                config_name="production",
+                test_config=valid_production_config(
+                    SITE_URL="http://newshub.example.test"
+                ),
+            )
 
     def test_production_cannot_enable_unverified_detik_feed(self):
         with self.assertRaisesRegex(RuntimeError, "DETIK_PERMISSION_VERIFIED"):

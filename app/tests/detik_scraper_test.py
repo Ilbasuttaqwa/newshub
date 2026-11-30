@@ -1,4 +1,5 @@
 import unittest
+import time
 from unittest.mock import Mock, patch
 
 import requests
@@ -132,17 +133,27 @@ class DetikScraperTest(unittest.TestCase):
             "Sun, 29 Nov 2026 08:30:00 GMT",
         )
 
-    @patch("app.services.http.time.sleep")
     @patch("app.services.http.requests.get")
     def test_reports_network_failure_and_observes_minimum_fetch_interval(
-        self, get, sleep
+        self, get
     ):
-        get.side_effect = requests.Timeout("test timeout")
+        request_starts = []
+
+        def timeout_for_request(*args, **kwargs):
+            request_starts.append(
+                (args[0], time.monotonic(), kwargs["allow_redirects"])
+            )
+            raise requests.Timeout("test timeout")
+
+        get.side_effect = timeout_for_request
 
         with self.assertRaisesRegex(DetikScraperError, "tidak dapat diakses"):
             get_detik_articles()
         self.assertEqual(get.call_count, 3)
-        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 1])
+        self.assertEqual(request_starts[0][0], FEED_URL)
+        self.assertFalse(request_starts[0][2])
+        self.assertGreaterEqual(request_starts[1][1] - request_starts[0][1], 1)
+        self.assertGreaterEqual(request_starts[2][1] - request_starts[1][1], 1)
 
         with self.assertRaisesRegex(DetikScraperError, "interval minimal 15 menit"):
             get_detik_articles()

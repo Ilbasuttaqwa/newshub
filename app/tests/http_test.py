@@ -1,4 +1,5 @@
 import unittest
+import time
 from unittest.mock import Mock, patch
 
 from app import create_app
@@ -108,13 +109,19 @@ class SafeHTTPTest(unittest.TestCase):
         self.assertEqual(response.url, "https://newsapi.org/v2/next")
         self.assertEqual(get.call_count, 2)
 
-    @patch("app.services.http.time.sleep")
     @patch("app.services.http.requests.get")
-    def test_spaces_aggregator_redirects_by_at_least_one_second(self, get, sleep):
-        get.side_effect = [
-            make_response(302, headers={"Location": "/v2/next"}),
-            make_response(url="https://newsapi.org/v2/next"),
-        ]
+    def test_spaces_aggregator_redirects_by_at_least_one_second(self, get):
+        request_starts = []
+
+        def response_for_request(*args, **kwargs):
+            request_starts.append(
+                (args[0], time.monotonic(), kwargs["allow_redirects"])
+            )
+            if len(request_starts) == 1:
+                return make_response(302, headers={"Location": "/v2/next"})
+            return make_response(url="https://newsapi.org/v2/next")
+
+        get.side_effect = response_for_request
 
         safe_get(
             "https://newsapi.org/v2/test",
@@ -122,7 +129,31 @@ class SafeHTTPTest(unittest.TestCase):
             aggregator=True,
         )
 
-        sleep.assert_called_once_with(1)
+        self.assertEqual(request_starts[0][0], "https://newsapi.org/v2/test")
+        self.assertFalse(request_starts[0][2])
+        self.assertGreaterEqual(request_starts[1][1] - request_starts[0][1], 1)
+
+    @patch("app.services.http.requests.get")
+    def test_spaces_consecutive_aggregator_calls(self, get):
+        request_starts = []
+
+        def response_for_request(*args, **kwargs):
+            request_starts.append((args[0], time.monotonic(), kwargs["stream"]))
+            return make_response()
+
+        get.side_effect = response_for_request
+
+        for _ in range(2):
+            safe_get(
+                "https://newsapi.org/v2/test",
+                allowed_hosts={"newsapi.org"},
+                aggregator=True,
+            )
+
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(request_starts[0][0], request_starts[1][0])
+        self.assertTrue(request_starts[0][2])
+        self.assertGreaterEqual(request_starts[1][1] - request_starts[0][1], 1)
 
     @patch("app.services.http.requests.get")
     def test_limits_response_size_before_and_during_streaming(self, get):
@@ -159,6 +190,19 @@ class SafeHTTPTest(unittest.TestCase):
         safe_get("https://newsapi.org/v2/test", allowed_hosts={"newsapi.org"})
 
         self.assertEqual(get.call_args.kwargs["timeout"], (10, 10))
+
+    @patch("app.services.http.requests.get")
+    def test_supports_short_per_request_timeout_and_retry_budget(self, get):
+        get.return_value = make_response()
+
+        safe_get(
+            "https://newsapi.org/v2/test",
+            allowed_hosts={"newsapi.org"},
+            timeout=(2, 4),
+            max_retries=0,
+        )
+
+        self.assertEqual(get.call_args.kwargs["timeout"], (2, 4))
 
     @patch("app.services.http.requests.get")
     def test_aggregator_requires_contact_in_user_agent(self, get):
