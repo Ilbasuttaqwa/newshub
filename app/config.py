@@ -1,4 +1,5 @@
 import os
+import secrets
 from collections.abc import Mapping
 
 
@@ -9,17 +10,39 @@ def _environment_flag(name: str, *, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _database_uri() -> str:
+    value = os.getenv("DATABASE_URL", "").strip()
+    if value.startswith("postgres://"):
+        value = f"postgresql://{value[len('postgres://') :]}"
+    return value
+
+
 class Config:
     APP_ENV = "development"
     CACHE_TYPE = "SimpleCache"
 
     @classmethod
     def from_environment(cls) -> dict[str, object]:
+        database_url = _database_uri()
+        if cls.APP_ENV == "testing":
+            database_url = os.getenv("TEST_DATABASE_URL", "sqlite://")
+        elif cls.APP_ENV != "production" and not database_url:
+            database_url = "sqlite:///newshub.sqlite3"
         return {
             "APP_ENV": cls.APP_ENV,
             "DEBUG": False,
             "TESTING": False,
             "SECRET_KEY": os.getenv("SECRET_KEY", "").strip() or None,
+            "DATABASE_URL": _database_uri(),
+            "SQLALCHEMY_DATABASE_URI": database_url,
+            "SQLALCHEMY_TRACK_MODIFICATIONS": False,
+            "SQLALCHEMY_ENGINE_OPTIONS": {},
+            "CRON_SECRET": os.getenv("CRON_SECRET", "").strip(),
+            "SITE_URL": os.getenv("SITE_URL", "").strip().rstrip("/"),
+            "CONTACT_EMAIL": os.getenv("CONTACT_EMAIL", "").strip(),
+            "ADMIN_USERNAME": os.getenv("ADMIN_USERNAME", "").strip(),
+            "ADMIN_PASSWORD_HASH": os.getenv("ADMIN_PASSWORD_HASH", "").strip(),
+            "TAKEDOWN_RETENTION_DAYS": 90,
             "NEWS_API_KEY": os.getenv("NEWS_API_KEY", "").strip(),
             "NEWS_API_PRODUCTION_ALLOWED": _environment_flag(
                 "NEWS_API_PRODUCTION_ALLOWED"
@@ -63,6 +86,8 @@ class DevelopmentConfig(Config):
     def from_environment(cls) -> dict[str, object]:
         config = super().from_environment()
         config["DEBUG"] = _environment_flag("FLASK_DEBUG")
+        if not config["SECRET_KEY"]:
+            config["SECRET_KEY"] = secrets.token_urlsafe(32)
         return config
 
 
@@ -75,6 +100,7 @@ class TestConfig(Config):
         config.update(
             {
                 "TESTING": True,
+                "SECRET_KEY": "test-secret-key",
                 "DETIK_FEED_ENABLED": False,
                 "DETIK_PERMISSION_VERIFIED": False,
                 "AGGREGATOR_USER_AGENT": (
@@ -97,6 +123,11 @@ class ProductionConfig(Config):
         config = super().from_environment()
         config["SESSION_COOKIE_SECURE"] = True
         config["CACHE_REDIS_URL"] = config["REDIS_URL"]
+        config["SQLALCHEMY_ENGINE_OPTIONS"] = {
+            "pool_pre_ping": True,
+            "pool_size": 5,
+            "max_overflow": 2,
+        }
         return config
 
 
@@ -120,7 +151,15 @@ def validate_config(config: Mapping[str, object]) -> None:
     if config.get("APP_ENV") != ProductionConfig.APP_ENV:
         return
 
-    required = ("SECRET_KEY", "REDIS_URL")
+    required = (
+        "SECRET_KEY",
+        "REDIS_URL",
+        "DATABASE_URL",
+        "CRON_SECRET",
+        "CONTACT_EMAIL",
+        "ADMIN_USERNAME",
+        "ADMIN_PASSWORD_HASH",
+    )
     missing = [
         name
         for name in required
@@ -141,6 +180,9 @@ def validate_config(config: Mapping[str, object]) -> None:
         config.get("NEWS_API_KEY", "")
     ).strip():
         missing.append("NEWS_API_KEY")
+    database_uri = str(config.get("SQLALCHEMY_DATABASE_URI", ""))
+    if database_uri and database_uri.startswith("sqlite:"):
+        missing.append("DATABASE_URL (production harus PostgreSQL)")
 
     if missing:
         names = ", ".join(missing)

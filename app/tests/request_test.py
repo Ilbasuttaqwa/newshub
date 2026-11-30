@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from app import create_app
 from app.models import Articles
 from app.request import NewsAPIError, businessArticles, get_news_source, techArticles
+from werkzeug.security import generate_password_hash
 
 
 def make_response(payload):
@@ -142,6 +143,16 @@ class NewsRequestTest(unittest.TestCase):
                 "SECRET_KEY": "test-secret",
                 "REDIS_URL": "redis://localhost:6379/0",
                 "CACHE_REDIS_URL": "redis://localhost:6379/0",
+                "DATABASE_URL": "postgresql://test:test@localhost/newshub",
+                "SQLALCHEMY_DATABASE_URI": (
+                    "postgresql://test:test@localhost/newshub"
+                ),
+                "CRON_SECRET": "test-cron-secret",
+                "CONTACT_EMAIL": "ops@example.test",
+                "ADMIN_USERNAME": "test-admin",
+                "ADMIN_PASSWORD_HASH": generate_password_hash(
+                    "test-only-password"
+                ),
                 "NEWS_API_KEY": self.api_key,
                 "NEWS_API_PRODUCTION_ALLOWED": False,
             },

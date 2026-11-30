@@ -3,6 +3,24 @@ import unittest
 from unittest.mock import patch
 
 from app import create_app
+from werkzeug.security import generate_password_hash
+
+
+def valid_production_config(**overrides):
+    config = {
+        "SECRET_KEY": "test-secret",
+        "REDIS_URL": "redis://localhost:6379/0",
+        "CACHE_REDIS_URL": "redis://localhost:6379/0",
+        "DATABASE_URL": "postgresql://test:test@localhost/newshub",
+        "SQLALCHEMY_DATABASE_URI": "postgresql://test:test@localhost/newshub",
+        "CRON_SECRET": "test-cron-secret",
+        "CONTACT_EMAIL": "ops@example.test",
+        "ADMIN_USERNAME": "test-admin",
+        "ADMIN_PASSWORD_HASH": generate_password_hash("test-only-password"),
+        "NEWS_API_KEY": "test-key",
+    }
+    config.update(overrides)
+    return config
 
 
 class AppConfigTest(unittest.TestCase):
@@ -34,22 +52,13 @@ class AppConfigTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "NEWS_API_KEY"):
                 create_app(
                     config_name="production",
-                    test_config={
-                        "SECRET_KEY": "test-secret",
-                        "REDIS_URL": "redis://localhost:6379/0",
-                        "CACHE_REDIS_URL": "redis://localhost:6379/0",
-                    },
+                    test_config=valid_production_config(NEWS_API_KEY=""),
                 )
 
     def test_production_uses_redis_and_secure_cookies(self):
         app = create_app(
             config_name="production",
-            test_config={
-                "SECRET_KEY": "test-secret",
-                "REDIS_URL": "redis://localhost:6379/0",
-                "CACHE_REDIS_URL": "redis://localhost:6379/0",
-                "NEWS_API_KEY": "test-key",
-            },
+            test_config=valid_production_config(),
         )
 
         self.assertEqual(app.config["CACHE_TYPE"], "RedisCache")
@@ -60,29 +69,21 @@ class AppConfigTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "DETIK_PERMISSION_VERIFIED"):
             create_app(
                 config_name="production",
-                test_config={
-                    "SECRET_KEY": "test-secret",
-                    "REDIS_URL": "redis://localhost:6379/0",
-                    "CACHE_REDIS_URL": "redis://localhost:6379/0",
-                    "NEWS_API_KEY": "test-key",
-                    "DETIK_FEED_ENABLED": True,
-                },
+                test_config=valid_production_config(
+                    DETIK_FEED_ENABLED=True,
+                ),
             )
 
     def test_production_requires_contact_inside_aggregator_user_agent(self):
         with self.assertRaisesRegex(RuntimeError, "mencantumkan kontak"):
             create_app(
                 config_name="production",
-                test_config={
-                    "SECRET_KEY": "test-secret",
-                    "REDIS_URL": "redis://localhost:6379/0",
-                    "CACHE_REDIS_URL": "redis://localhost:6379/0",
-                    "NEWS_API_KEY": "test-key",
-                    "DETIK_FEED_ENABLED": True,
-                    "DETIK_PERMISSION_VERIFIED": True,
-                    "AGGREGATOR_USER_AGENT": "NewsHubBot/1.0",
-                    "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
-                },
+                test_config=valid_production_config(
+                    DETIK_FEED_ENABLED=True,
+                    DETIK_PERMISSION_VERIFIED=True,
+                    AGGREGATOR_USER_AGENT="NewsHubBot/1.0",
+                    AGGREGATOR_CONTACT_EMAIL="ops@example.test",
+                ),
             )
 
 
