@@ -1,10 +1,21 @@
 from contextlib import ExitStack
+import json
 import unittest
 from unittest.mock import Mock, patch
 
 from app import create_app
 from app.models import Articles
 from app.request import NewsAPIError, businessArticles, get_news_source, techArticles
+
+
+def make_response(payload):
+    response = Mock()
+    response.status_code = 200
+    response.headers = {}
+    response.url = "https://newsapi.org/v2/test"
+    response.iter_content.return_value = [json.dumps(payload).encode("utf-8")]
+    response.json.return_value = payload
+    return response
 
 
 class NewsRequestTest(unittest.TestCase):
@@ -14,16 +25,17 @@ class NewsRequestTest(unittest.TestCase):
             {"TESTING": True, "NEWS_API_KEY": self.api_key}
         )
         self.client = self.app.test_client()
+        self.resolve_host = patch("app.services.http._resolve_public_host")
+        self.resolve_host.start()
+        self.addCleanup(self.resolve_host.stop)
 
     @patch("app.request.requests.get")
     def test_category_articles_are_normalized_and_use_timeout(self, get):
-        sources_response = Mock()
-        sources_response.json.return_value = {
+        sources_response = make_response({
             "status": "ok",
             "sources": [{"id": "test-source", "name": "Test News"}],
-        }
-        articles_response = Mock()
-        articles_response.json.return_value = {
+        })
+        articles_response = make_response({
             "status": "ok",
             "articles": [
                 {
@@ -33,7 +45,7 @@ class NewsRequestTest(unittest.TestCase):
                     "publishedAt": "2025-01-02T03:04:05Z",
                 }
             ],
-        }
+        })
         get.side_effect = [sources_response, articles_response]
 
         with self.app.app_context():
@@ -58,8 +70,7 @@ class NewsRequestTest(unittest.TestCase):
 
     @patch("app.request.requests.get")
     def test_publisher_directory_uses_supported_country_filter(self, get):
-        response = Mock()
-        response.json.return_value = {
+        response = make_response({
             "status": "ok",
             "sources": [
                 {
@@ -69,7 +80,7 @@ class NewsRequestTest(unittest.TestCase):
                     "url": "https://example.com/",
                 }
             ],
-        }
+        })
         get.return_value = response
 
         with self.app.app_context():
@@ -84,11 +95,10 @@ class NewsRequestTest(unittest.TestCase):
 
     @patch("app.request.requests.get")
     def test_upstream_error_is_reported(self, get):
-        response = Mock()
-        response.json.return_value = {
+        response = make_response({
             "status": "error",
             "message": "API key is invalid",
-        }
+        })
         get.return_value = response
 
         with self.app.app_context(), self.assertRaisesRegex(
@@ -125,14 +135,32 @@ class NewsRequestTest(unittest.TestCase):
                     self.assertIn(b"tidak tersedia", response.data)
 
     @patch("app.request.requests.get")
+    def test_newsapi_is_disabled_in_production_until_plan_is_approved(self, get):
+        app = create_app(
+            config_name="production",
+            test_config={
+                "SECRET_KEY": "test-secret",
+                "REDIS_URL": "redis://localhost:6379/0",
+                "CACHE_REDIS_URL": "redis://localhost:6379/0",
+                "NEWS_API_KEY": self.api_key,
+                "NEWS_API_PRODUCTION_ALLOWED": False,
+            },
+        )
+
+        with app.app_context(), self.assertRaisesRegex(
+            NewsAPIError, "dinonaktifkan di production"
+        ):
+            businessArticles()
+
+        get.assert_not_called()
+
+    @patch("app.request.requests.get")
     def test_homepage_renders_normalized_article(self, get):
-        sources_response = Mock()
-        sources_response.json.return_value = {
+        sources_response = make_response({
             "status": "ok",
             "sources": [{"id": "homepage-source", "name": "Test News"}],
-        }
-        articles_response = Mock()
-        articles_response.json.return_value = {
+        })
+        articles_response = make_response({
             "status": "ok",
             "articles": [
                 {
@@ -144,7 +172,7 @@ class NewsRequestTest(unittest.TestCase):
                     "publishedAt": "2025-01-02T03:04:05Z",
                 }
             ],
-        }
+        })
         get.side_effect = [sources_response, articles_response]
 
         page = self.client.get("/")

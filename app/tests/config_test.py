@@ -22,9 +22,23 @@ class AppConfigTest(unittest.TestCase):
     def test_production_requires_runtime_secrets_and_redis(self):
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaisesRegex(
-                RuntimeError, "SECRET_KEY, REDIS_URL, NEWS_API_KEY"
+                RuntimeError, "SECRET_KEY, REDIS_URL"
             ):
                 create_app(config_name="production")
+
+    def test_production_rejects_enabled_newsapi_without_key(self):
+        with patch.dict(
+            os.environ, {"NEWS_API_PRODUCTION_ALLOWED": "true"}, clear=True
+        ):
+            with self.assertRaisesRegex(RuntimeError, "NEWS_API_KEY"):
+                create_app(
+                    config_name="production",
+                    test_config={
+                        "SECRET_KEY": "test-secret",
+                        "REDIS_URL": "redis://localhost:6379/0",
+                        "CACHE_REDIS_URL": "redis://localhost:6379/0",
+                    },
+                )
 
     def test_production_uses_redis_and_secure_cookies(self):
         app = create_app(

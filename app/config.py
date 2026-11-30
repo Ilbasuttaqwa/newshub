@@ -21,6 +21,9 @@ class Config:
             "TESTING": False,
             "SECRET_KEY": os.getenv("SECRET_KEY", "").strip() or None,
             "NEWS_API_KEY": os.getenv("NEWS_API_KEY", "").strip(),
+            "NEWS_API_PRODUCTION_ALLOWED": _environment_flag(
+                "NEWS_API_PRODUCTION_ALLOWED"
+            ),
             "REDIS_URL": os.getenv("REDIS_URL", "").strip(),
             "AGGREGATOR_USER_AGENT": os.getenv(
                 "AGGREGATOR_USER_AGENT", ""
@@ -116,7 +119,7 @@ def validate_config(config: Mapping[str, object]) -> None:
     if config.get("APP_ENV") != ProductionConfig.APP_ENV:
         return
 
-    required = ("SECRET_KEY", "REDIS_URL", "NEWS_API_KEY")
+    required = ("SECRET_KEY", "REDIS_URL")
     missing = [
         name
         for name in required
@@ -128,6 +131,10 @@ def validate_config(config: Mapping[str, object]) -> None:
         for name in ("AGGREGATOR_USER_AGENT", "AGGREGATOR_CONTACT_EMAIL"):
             if not isinstance(config.get(name), str) or not config[name].strip():
                 missing.append(name)
+    if config.get("NEWS_API_PRODUCTION_ALLOWED") and not str(
+        config.get("NEWS_API_KEY", "")
+    ).strip():
+        missing.append("NEWS_API_KEY")
 
     if missing:
         names = ", ".join(missing)
