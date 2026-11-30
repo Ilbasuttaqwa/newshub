@@ -342,8 +342,8 @@ flask db upgrade
 |---|---|---|---|
 | 0 — Pengaman | ☑ Selesai | 2026-11-30 | Branch `feat/finalize`; checkpoint `50c6822`; `.env` tidak ada dan diabaikan Git; tidak ditemukan pola kredensial umum di riwayat; `.editorconfig` dan `.python-version` (3.11) ditambahkan; `.gitattributes` sudah memuat `* text=auto`. Interpreter lokal masih Python 3.10.11. |
 | 1 — Audit & Matriks Fitur | ☑ Selesai | 2026-11-30 | 15 tes `unittest` lulus; 11 route konten ter-render HTTP 200 dengan upstream dimock. Uji HTTP lokal tanpa `NEWS_API_KEY`: 9 route konten 503, `/sources` 200 dengan data gagal, `/health` 200. Route `/detik` hanya diuji dengan mock; tidak mengakses situs asli (verifikasi legal di Fase 2). Detail dan matriks dilaporkan di chat. |
-| 2 — Legal & Sumber Data | ⏸ Menunggu keputusan | 2026-11-30 | Robots Detik mengizinkan `User-agent: *` dan RSS resmi `https://news.detik.com/rss` tersedia; ini bukan izin publikasi ulang. Ketentuan penggunaan ulang Detik belum terverifikasi, jadi jangan aktifkan dulu. NewsAPI Developer hanya untuk development/testing; keputusan paket produksi atau penggantian sumber menunggu pemilik. Repo rujukan berlisensi MIT; tidak terlihat salinan langsung dalam scraper proyek. Tidak ada kode aplikasi yang diubah. |
-| 3 — Rapikan Arsitektur | ☐ Belum | | |
+| 2 — Legal & Sumber Data | ☑ Selesai | 2026-11-30 | Robots Detik mengizinkan `User-agent: *` dan RSS resmi `https://news.detik.com/rss` tersedia; ini bukan izin publikasi ulang. Pemilik memilih RSS-first, mempertahankan `/detik`, dan menonaktifkan fetch sampai izin jelas. NewsAPI Developer tidak digunakan di production secara default. Lisensi MIT repo scraper dicatat di `LICENSES/harishartanto-detikcom-scraper-MIT.txt`. |
+| 3 — Rapikan Arsitektur | ☑ Selesai | 2026-11-30 | App Factory + blueprint sistem, `services/`, Flask-Caching (SimpleCache dev/test, Redis production), config Dev/Test/Prod, dan HTTP helper aman. NewsAPI pindah ke service dan dibatasi flag production. `/detik` menggunakan RSS metadata-only, dengan izin/fetch gate tertutup secara default, conditional GET, cache, dan interval minimal. URL publik tetap. Commit: `12577cf`, `c5451f1`, `9df8088`, `ae2cc5d`, `471d4f4`. Bukti: `pytest` 37 passed + 21 subtests; diagnostik Pylance kosong. |
 | 4 — Lengkapi Fitur | ☐ Belum | | Mode terpilih: ____ |
 | 5 — Tes & Kualitas | ☐ Belum | | Coverage: ____% |
 | 6 — Siap Production | ☐ Belum | | |
@@ -352,16 +352,17 @@ flask db upgrade
 **Keputusan yang sudah diambil pemilik:**
 - Mode (A/B): ____
 - Sumber diaktifkan (setelah verifikasi robots/S&K): Belum ada; Detik tetap nonaktif sampai izin tertulis. RSS hanya untuk sumber yang ketentuannya sudah diverifikasi.
-- Keputusan NewsAPI (lanjut/ganti): Ganti dengan RSS dari sumber terverifikasi; implementasi belum dimulai.
-- Versi Python target: ____
+- Keputusan NewsAPI (lanjut/ganti): Ganti dengan RSS dari sumber terverifikasi; NewsAPI tetap tersedia untuk development, tetapi pemakaian production ditolak secara default dan hanya dapat diizinkan secara eksplisit setelah paket produksi disetujui. Integrasi RSS Detik tersedia namun tetap nonaktif sampai izin jelas.
+- Versi Python target: 3.11
 
 **Daftar masalah terbuka:**
-- `NEWS_API_KEY` belum tersedia: beranda, headline, jelajah, dan enam kategori mengembalikan 503; `/sources` tetap 200 walau sumber gagal dimuat.
+- `NEWS_API_KEY` belum tersedia pada environment lokal: beranda, headline, jelajah, dan enam kategori mengembalikan 503; `/sources` tetap 200 walau sumber gagal dimuat. NewsAPI production dinonaktifkan kecuali `NEWS_API_PRODUCTION_ALLOWED=true` dan paket production disetujui.
 - Robots `www.detik.com` dan `news.detik.com` mengizinkan `User-agent: *`; path RSS `/rss` tidak dilarang dan tidak ada `Crawl-delay`. Feed resmi mengandung deskripsi HTML/gambar dan `content:encoded`; gunakan judul, ringkasan yang dibersihkan/dibatasi 300 karakter, tanggal, sumber, dan tautan asli saja. S&K/izin publikasi ulang Detik belum ditemukan/terverifikasi; jangan aktifkan sumber sebelum ada kejelasan/izin tertulis. Jika diaktifkan kelak, patuhi batas 1 request/detik dan interval sumber 15–30 menit, pakai User-Agent jujur berkontak, conditional GET, serta hormati 429/503.
-- NewsAPI Developer melarang penggunaan staging/produksi (termasuk internal). Paket produksi berbayar tersedia; keputusan biaya/paket atau migrasi ke RSS menunggu pemilik. Paket berbayar tetap tidak otomatis memberi hak atas konten pihak ketiga.
-- Pemilik mengonfirmasi kode scraper diturunkan dari `harishartanto/detikcom-scraper` (MIT). Sebelum distribusi, sertakan copyright dan teks lisensi MIT; belum dilakukan karena belum ada persetujuan perubahan. Lisensi kode repo tidak memberikan izin atas konten Detik.
+- NewsAPI Developer melarang penggunaan staging/produksi (termasuk internal). Paket produksi berbayar tersedia; aplikasi menolak NewsAPI di production secara default. Paket berbayar tetap tidak otomatis memberi hak atas konten pihak ketiga.
+- Pemilik mengonfirmasi kode scraper diturunkan dari `harishartanto/detikcom-scraper` (MIT); pemberitahuan lisensi MIT telah disertakan. Lisensi kode repo tidak memberikan izin atas konten Detik.
 - Belum ada route/halaman Kontak atau Permintaan Penghapusan; ini tetap perlu direncanakan sebelum sumber diaktifkan.
-- Cache NewsAPI juga global/memori sehingga tidak andal di serverless; validasi URL eksternal untuk tautan artikel belum memeriksa skema yang aman.
+- Feed Detik tetap tidak aktif sampai izin/ketentuan publikasi jelas; untuk mengaktifkan perlu `DETIK_FEED_ENABLED=true`, `DETIK_PERMISSION_VERIFIED=true`, dan User-Agent agregator yang mencantumkan kontak. Default aplikasi tidak melakukan fetch live.
+- Helper HTTP memvalidasi allowlist host, skema, alamat DNS publik, redirect, timeout, ukuran respons, retry/`Retry-After`, dan interval agregator. URL artikel eksternal hanya ditampilkan sebagai tautan; belum ada kebijakan takedown atau registry sumber.
 - Tautan favicon di template menuju `/static/favicon.ico` (404), sementara `/favicon.ico` berhasil.
 - Belum ada route pencarian/paginasi, agregat/cron, admin, kontak/takedown, sitemap, RSS, robots.txt, canonical/OG, atau halaman 404/500 kustom. `/health` belum memeriksa dependensi eksternal.
 - Belum ada security headers, cookie hardening, rate limiting, atau `ProxyFix`; `DEBUG` dapat diaktifkan dari environment. Deskripsi/gambar artikel eksternal tidak dibatasi/difilter sesuai pedoman agregator.
