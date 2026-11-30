@@ -14,6 +14,8 @@ def _database_uri() -> str:
     value = os.getenv("DATABASE_URL", "").strip()
     if value.startswith("postgres://"):
         value = f"postgresql://{value[len('postgres://') :]}"
+    if value.startswith("postgresql://"):
+        value = f"postgresql+psycopg2://{value[len('postgresql://') :]}"
     return value
 
 
@@ -197,7 +199,7 @@ def validate_config(config: Mapping[str, object]) -> None:
     if site_url and not site_url.startswith("https://"):
         missing.append("SITE_URL (harus HTTPS)")
     database_uri = str(config.get("SQLALCHEMY_DATABASE_URI", ""))
-    if database_uri and not database_uri.startswith(("postgresql://", "postgresql+")):
+    if database_uri and not database_uri.startswith("postgresql+psycopg2://"):
         missing.append("DATABASE_URL (production harus PostgreSQL)")
     redis_url = str(config.get("REDIS_URL", ""))
     if redis_url and not redis_url.startswith(("redis://", "rediss://")):

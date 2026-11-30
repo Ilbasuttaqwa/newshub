@@ -14,8 +14,8 @@ def valid_production_config(**overrides):
         "CACHE_REDIS_URL": "redis://localhost:6379/0",
         "RATELIMIT_STORAGE_URI": "redis://localhost:6379/0",
         "RATELIMIT_ENABLED": False,
-        "DATABASE_URL": "postgresql://test:test@localhost/newshub",
-        "SQLALCHEMY_DATABASE_URI": "postgresql://test:test@localhost/newshub",
+        "DATABASE_URL": "postgresql+psycopg2://test:test@localhost/newshub",
+        "SQLALCHEMY_DATABASE_URI": "postgresql+psycopg2://test:test@localhost/newshub",
         "CRON_SECRET": "test-cron-secret",
         "SITE_URL": "https://newshub.example.test",
         "CONTACT_EMAIL": "ops@example.test",
@@ -38,6 +38,19 @@ class AppConfigTest(unittest.TestCase):
 
         self.assertTrue(app.config["DEBUG"])
         self.assertEqual(app.config["CACHE_TYPE"], "SimpleCache")
+
+    def test_postgres_urls_use_the_installed_psycopg2_driver(self):
+        with patch.dict(
+            os.environ,
+            {"DATABASE_URL": "postgres://test:test@localhost/newshub"},
+            clear=True,
+        ):
+            app = create_app(config_name="development")
+
+        self.assertEqual(
+            app.config["SQLALCHEMY_DATABASE_URI"],
+            "postgresql+psycopg2://test:test@localhost/newshub",
+        )
 
     def test_test_config_keeps_existing_test_factory_call_shape(self):
         app = create_app({"TESTING": True})
