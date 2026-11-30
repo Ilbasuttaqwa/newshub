@@ -340,9 +340,9 @@ flask db upgrade
 
 | Fase | Status | Tanggal | Catatan / Bukti |
 |---|---|---|---|
-| 0 — Pengaman | ☐ Belum | | |
-| 1 — Audit & Matriks Fitur | ☐ Belum | | |
-| 2 — Legal & Sumber Data | ☐ Belum | | |
+| 0 — Pengaman | ☑ Selesai | 2026-11-30 | Branch `feat/finalize`; checkpoint `50c6822`; `.env` tidak ada dan diabaikan Git; tidak ditemukan pola kredensial umum di riwayat; `.editorconfig` dan `.python-version` (3.11) ditambahkan; `.gitattributes` sudah memuat `* text=auto`. Interpreter lokal masih Python 3.10.11. |
+| 1 — Audit & Matriks Fitur | ☑ Selesai | 2026-11-30 | 15 tes `unittest` lulus; 11 route konten ter-render HTTP 200 dengan upstream dimock. Uji HTTP lokal tanpa `NEWS_API_KEY`: 9 route konten 503, `/sources` 200 dengan data gagal, `/health` 200. Route `/detik` hanya diuji dengan mock; tidak mengakses situs asli (verifikasi legal di Fase 2). Detail dan matriks dilaporkan di chat. |
+| 2 — Legal & Sumber Data | ⏸ Menunggu keputusan | 2026-11-30 | Robots Detik mengizinkan `User-agent: *` dan RSS resmi `https://news.detik.com/rss` tersedia; ini bukan izin publikasi ulang. Ketentuan penggunaan ulang Detik belum terverifikasi, jadi jangan aktifkan dulu. NewsAPI Developer hanya untuk development/testing; keputusan paket produksi atau penggantian sumber menunggu pemilik. Repo rujukan berlisensi MIT; tidak terlihat salinan langsung dalam scraper proyek. Tidak ada kode aplikasi yang diubah. |
 | 3 — Rapikan Arsitektur | ☐ Belum | | |
 | 4 — Lengkapi Fitur | ☐ Belum | | Mode terpilih: ____ |
 | 5 — Tes & Kualitas | ☐ Belum | | Coverage: ____% |
@@ -351,9 +351,17 @@ flask db upgrade
 
 **Keputusan yang sudah diambil pemilik:**
 - Mode (A/B): ____
-- Sumber diaktifkan (setelah verifikasi robots/S&K): ____
-- Keputusan NewsAPI (lanjut/ganti): ____
+- Sumber diaktifkan (setelah verifikasi robots/S&K): Belum ada; Detik tetap nonaktif sampai izin tertulis. RSS hanya untuk sumber yang ketentuannya sudah diverifikasi.
+- Keputusan NewsAPI (lanjut/ganti): Ganti dengan RSS dari sumber terverifikasi; implementasi belum dimulai.
 - Versi Python target: ____
 
 **Daftar masalah terbuka:**
-- (diisi Copilot setelah Fase 1)
+- `NEWS_API_KEY` belum tersedia: beranda, headline, jelajah, dan enam kategori mengembalikan 503; `/sources` tetap 200 walau sumber gagal dimuat.
+- Robots `www.detik.com` dan `news.detik.com` mengizinkan `User-agent: *`; path RSS `/rss` tidak dilarang dan tidak ada `Crawl-delay`. Feed resmi mengandung deskripsi HTML/gambar dan `content:encoded`; gunakan judul, ringkasan yang dibersihkan/dibatasi 300 karakter, tanggal, sumber, dan tautan asli saja. S&K/izin publikasi ulang Detik belum ditemukan/terverifikasi; jangan aktifkan sumber sebelum ada kejelasan/izin tertulis. Jika diaktifkan kelak, patuhi batas 1 request/detik dan interval sumber 15–30 menit, pakai User-Agent jujur berkontak, conditional GET, serta hormati 429/503.
+- NewsAPI Developer melarang penggunaan staging/produksi (termasuk internal). Paket produksi berbayar tersedia; keputusan biaya/paket atau migrasi ke RSS menunggu pemilik. Paket berbayar tetap tidak otomatis memberi hak atas konten pihak ketiga.
+- Pemilik mengonfirmasi kode scraper diturunkan dari `harishartanto/detikcom-scraper` (MIT). Sebelum distribusi, sertakan copyright dan teks lisensi MIT; belum dilakukan karena belum ada persetujuan perubahan. Lisensi kode repo tidak memberikan izin atas konten Detik.
+- Belum ada route/halaman Kontak atau Permintaan Penghapusan; ini tetap perlu direncanakan sebelum sumber diaktifkan.
+- Cache NewsAPI juga global/memori sehingga tidak andal di serverless; validasi URL eksternal untuk tautan artikel belum memeriksa skema yang aman.
+- Tautan favicon di template menuju `/static/favicon.ico` (404), sementara `/favicon.ico` berhasil.
+- Belum ada route pencarian/paginasi, agregat/cron, admin, kontak/takedown, sitemap, RSS, robots.txt, canonical/OG, atau halaman 404/500 kustom. `/health` belum memeriksa dependensi eksternal.
+- Belum ada security headers, cookie hardening, rate limiting, atau `ProxyFix`; `DEBUG` dapat diaktifkan dari environment. Deskripsi/gambar artikel eksternal tidak dibatasi/difilter sesuai pedoman agregator.
