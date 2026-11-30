@@ -1,25 +1,40 @@
+import os
 from datetime import datetime
-from pathlib import Path
 
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, send_file
+from flask import Flask, render_template
 
 load_dotenv()
 
-from .config import Config
+from .config import load_config, validate_config
 from .detik_scraper import DetikScraperError
+from .extensions import cache
 from .request import NewsAPIError
 
 
-def create_app(test_config=None):
+def create_app(test_config=None, *, config_name=None):
+    environment = config_name or os.getenv("APP_ENV", "development").lower()
+    if (
+        config_name is None
+        and not os.getenv("APP_ENV")
+        and test_config
+        and test_config.get("TESTING")
+    ):
+        environment = "testing"
+
     app = Flask(__name__)
-    app.config.from_object(Config)
-    if test_config:
+    app.config.from_mapping(load_config(environment))
+    if test_config is not None:
         app.config.update(test_config)
+    app.config["APP_ENV"] = environment
+    validate_config(app.config)
+    cache.init_app(app)
 
     from .views import news
+    from .blueprints.system import system
 
     app.register_blueprint(news)
+    app.register_blueprint(system)
 
     @app.context_processor
     def inject_current_year():
@@ -34,17 +49,6 @@ def create_app(test_config=None):
     def handle_detik_scraper_error(error):
         app.logger.warning("Detik headline request failed: %s", error)
         return render_template("error.html", message=str(error)), 503
-
-    @app.get("/health")
-    def health():
-        return jsonify(status="ok")
-
-    @app.get("/favicon.ico")
-    def favicon():
-        return send_file(
-            Path(app.root_path).parent / "favicon.ico",
-            mimetype="image/vnd.microsoft.icon",
-        )
 
     return app
 
