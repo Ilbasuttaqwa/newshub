@@ -132,13 +132,17 @@ class DetikScraperTest(unittest.TestCase):
             "Sun, 29 Nov 2026 08:30:00 GMT",
         )
 
+    @patch("app.services.http.time.sleep")
     @patch("app.services.http.requests.get")
-    def test_reports_network_failure_and_observes_minimum_fetch_interval(self, get):
+    def test_reports_network_failure_and_observes_minimum_fetch_interval(
+        self, get, sleep
+    ):
         get.side_effect = requests.Timeout("test timeout")
 
         with self.assertRaisesRegex(DetikScraperError, "tidak dapat diakses"):
             get_detik_articles()
         self.assertEqual(get.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 1])
 
         with self.assertRaisesRegex(DetikScraperError, "interval minimal 15 menit"):
             get_detik_articles()

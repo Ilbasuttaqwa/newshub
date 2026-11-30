@@ -165,6 +165,9 @@ def safe_get(
     retries = max(int(_setting("HTTP_MAX_RETRIES", 2)), 0)
     maximum_retry_after = float(_setting("HTTP_MAX_RETRY_AFTER_SECONDS", 10))
     backoff = max(float(_setting("HTTP_RETRY_BACKOFF", 0.25)), 0)
+    aggregator_min_interval = max(
+        float(_setting("AGGREGATOR_MIN_REQUEST_INTERVAL_SECONDS", 1)), 0
+    )
     if maximum_bytes <= 0 or maximum_redirects < 0:
         raise SafeHTTPError("Konfigurasi batas HTTP tidak valid.")
 
@@ -204,7 +207,12 @@ def safe_get(
                 )
             except requests.RequestException as error:
                 if attempt < retries:
-                    time.sleep(backoff * (2**attempt))
+                    retry_delay = backoff * (2**attempt)
+                    time.sleep(
+                        max(aggregator_min_interval, retry_delay)
+                        if aggregator
+                        else retry_delay
+                    )
                     break
                 raise SafeHTTPError("Permintaan ke upstream gagal.") from error
 
@@ -217,6 +225,8 @@ def safe_get(
                 if redirect_count == maximum_redirects:
                     raise SafeHTTPError("Jumlah redirect upstream melampaui batas.")
                 current_url = urljoin(current_url, location)
+                if aggregator:
+                    time.sleep(aggregator_min_interval)
                 continue
 
             if response.status_code in retry_statuses and attempt < retries:
@@ -224,8 +234,13 @@ def safe_get(
                     response.headers.get("Retry-After"), maximum_retry_after
                 )
                 response.close()
-                time.sleep(
+                retry_delay = (
                     delay if delay is not None else backoff * (2**attempt)
+                )
+                time.sleep(
+                    max(aggregator_min_interval, retry_delay)
+                    if aggregator
+                    else retry_delay
                 )
                 break
 

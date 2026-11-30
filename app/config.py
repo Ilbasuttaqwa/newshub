@@ -49,6 +49,7 @@ class Config:
             "HTTP_MAX_RETRIES": 2,
             "HTTP_RETRY_BACKOFF": 0.25,
             "HTTP_MAX_RETRY_AFTER_SECONDS": 10,
+            "AGGREGATOR_MIN_REQUEST_INTERVAL_SECONDS": 1,
             "SESSION_COOKIE_HTTPONLY": True,
             "SESSION_COOKIE_SAMESITE": "Lax",
             "SESSION_COOKIE_SECURE": False,

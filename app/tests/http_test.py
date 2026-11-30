@@ -108,6 +108,22 @@ class SafeHTTPTest(unittest.TestCase):
         self.assertEqual(response.url, "https://newsapi.org/v2/next")
         self.assertEqual(get.call_count, 2)
 
+    @patch("app.services.http.time.sleep")
+    @patch("app.services.http.requests.get")
+    def test_spaces_aggregator_redirects_by_at_least_one_second(self, get, sleep):
+        get.side_effect = [
+            make_response(302, headers={"Location": "/v2/next"}),
+            make_response(url="https://newsapi.org/v2/next"),
+        ]
+
+        safe_get(
+            "https://newsapi.org/v2/test",
+            allowed_hosts={"newsapi.org"},
+            aggregator=True,
+        )
+
+        sleep.assert_called_once_with(1)
+
     @patch("app.services.http.requests.get")
     def test_limits_response_size_before_and_during_streaming(self, get):
         get.return_value = make_response(
