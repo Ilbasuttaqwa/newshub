@@ -1,6 +1,6 @@
 from flask import Blueprint, current_app, render_template
 
-from .detik_scraper import DetikScraperError, get_detik_articles
+from .detik_scraper import get_detik_articles
 from .request import (
     NewsAPIError,
     businessArticles,
