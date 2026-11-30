@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="empty-state error-state">
+    <span class="empty-icon" aria-hidden="true">!</span>
+    <p class="eyebrow">Gangguan layanan</p>
+    <h1>{{ page_title }}</h1>
+    <p>Permintaan belum dapat diproses. Silakan coba kembali beberapa saat lagi.</p>
+    <a class="button-link" href="{{ url_for('news.home') }}">Kembali ke beranda</a>
+</section>
+{% endblock %}

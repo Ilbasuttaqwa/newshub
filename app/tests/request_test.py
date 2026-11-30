@@ -128,12 +128,11 @@ class NewsRequestTest(unittest.TestCase):
                 expected_status = 200 if path == "/sources" else 503
                 self.assertEqual(response.status_code, expected_status)
                 if path == "/sources":
-                    self.assertIn(b"NEWS_API_KEY", response.data)
+                    self.assertIn(b"sementara tidak tersedia", response.data)
                     self.assertIn(b"Kompas.com", response.data)
                     self.assertIn(b"Tribun Jatim", response.data)
                 else:
-                    self.assertIn(b"NEWS_API_KEY", response.data)
-                    self.assertIn(b"tidak tersedia", response.data)
+                    self.assertIn(b"gangguan", response.data)
 
     @patch("app.request.requests.get")
     def test_newsapi_is_disabled_in_production_until_plan_is_approved(self, get):
@@ -148,7 +147,12 @@ class NewsRequestTest(unittest.TestCase):
                     "postgresql://test:test@localhost/newshub"
                 ),
                 "CRON_SECRET": "test-cron-secret",
+                "SITE_URL": "https://newshub.example.test",
                 "CONTACT_EMAIL": "ops@example.test",
+                "AGGREGATOR_USER_AGENT": (
+                    "NewsHubBot/1.0 (+https://example.test; ops@example.test)"
+                ),
+                "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
                 "ADMIN_USERNAME": "test-admin",
                 "ADMIN_PASSWORD_HASH": generate_password_hash(
                     "test-only-password"
@@ -196,7 +200,18 @@ class NewsRequestTest(unittest.TestCase):
         response = self.client.get("/health")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json, {"status": "ok"})
+        self.assertEqual(response.json, {"status": "ok", "database": "ok"})
+
+    def test_upstream_error_details_are_not_rendered(self):
+        with patch(
+            "app.views.publishedArticles",
+            side_effect=NewsAPIError("token-secret"),
+        ):
+            response = self.client.get("/")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn(b"gangguan", response.data)
+        self.assertNotIn(b"token-secret", response.data)
 
     def test_every_content_route_renders_in_indonesian(self):
         routes = (
@@ -227,6 +242,8 @@ class NewsRequestTest(unittest.TestCase):
                     if path == "/sources":
                         self.assertIn(b"Kompas.com", response.data)
                         self.assertIn(b"Tribun Jatim", response.data)
+                    if path == "/detik":
+                        self.assertIn(b"noindex,follow", response.data)
 
     def test_static_stylesheet_and_favicon_are_available(self):
         stylesheet = self.client.get("/static/assets/css/style.css")

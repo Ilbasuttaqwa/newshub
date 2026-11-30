@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Hubungi NewsHub</p>
+    <h1>{{ page_title }}</h1>
+    <p>{{ page_intro }}</p>
+</section>
+<section class="form-panel">
+    <h2>Kontak</h2>
+    {% if contact_email %}
+    <p>Untuk pertanyaan umum, hubungi <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+    {% else %}
+    <p>Informasi kontak belum dikonfigurasi. Silakan gunakan formulir permintaan penghapusan untuk masalah konten.</p>
+    {% endif %}
+    <a class="button-link" href="{{ url_for('news.takedown') }}">Ajukan permintaan penghapusan</a>
+</section>
+{% endblock %}

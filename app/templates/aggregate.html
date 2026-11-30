@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Dari media lain</p>
+    <h1>{{ page_title }}</h1>
+    <p>{{ page_intro }}</p>
+</section>
+{% if not search_query %}
+<form class="filter-form" method="get" action="{{ url_for('news.aggregate') }}">
+    <label for="aggregate-category">Kategori</label>
+    <select id="aggregate-category" name="category">
+        <option value="">Semua kategori</option>
+        {% for value, label in categories %}
+        <option value="{{ value }}" {% if selected_category == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit">Terapkan</button>
+</form>
+{% endif %}
+{% if items %}
+<section class="article-grid" aria-label="{{ page_title }}">
+    {% for item in items %}
+    <article class="article-card">
+        <div class="article-image image-placeholder" aria-hidden="true"><span>NH</span></div>
+        <div class="article-content">
+            <p class="article-source">{{ item.source.name }} · Dari media lain</p>
+            <h2 class="article-title">
+                <a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.title }}</a>
+            </h2>
+            {% if item.summary %}
+            <p class="article-description">{{ item.summary }}</p>
+            {% endif %}
+            <div class="article-meta">
+                <span>{{ item.author or "Redaksi" }}</span>
+                {% if item.published_at %}
+                <time datetime="{{ item.published_at.isoformat() }}">{{ item.published_at.strftime("%Y-%m-%d") }}</time>
+                {% endif %}
+            </div>
+            <a class="source-read-link" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+                Baca selengkapnya di {{ item.source.name }}
+            </a>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+{% else %}
+<div class="empty-state">
+    <span class="empty-icon" aria-hidden="true">✦</span>
+    <h2>Belum ada berita agregat</h2>
+    <p>Sumber yang diizinkan belum menerbitkan ringkasan. Coba kembali nanti.</p>
+</div>
+{% endif %}
+{% if pagination and pagination.total_pages > 1 %}
+<nav class="pagination" aria-label="Halaman berita">
+    {% if pagination.previous_url %}<a href="{{ pagination.previous_url }}">Sebelumnya</a>{% endif %}
+    <span>Halaman {{ pagination.page }} dari {{ pagination.total_pages }}</span>
+    {% if pagination.next_url %}<a href="{{ pagination.next_url }}">Berikutnya</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

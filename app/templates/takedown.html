@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-heading">
+    <p class="eyebrow"><span class="status-dot"></span> Permintaan peninjauan konten</p>
+    <h1>{{ page_title }}</h1>
+    <p>{{ page_intro }}</p>
+</section>
+<section class="form-panel">
+    {% if submitted %}
+    <div class="notice notice-success" role="status">
+        Permintaan tercatat. Pengelola akan meninjau dan menindaklanjuti melalui email yang Anda berikan.
+    </div>
+    {% else %}
+    <form method="post">
+        {{ form.hidden_tag() }}
+        <div class="form-field">
+            {{ form.contact_email.label }}
+            {{ form.contact_email(autocomplete="email", required=true) }}
+            {% for error in form.contact_email.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="form-field">
+            {{ form.item_url.label }}
+            {{ form.item_url(type="url", required=true) }}
+            {% for error in form.item_url.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        <div class="form-field">
+            {{ form.reason.label }}
+            {{ form.reason(rows=5, required=true) }}
+            {% for error in form.reason.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+        </div>
+        {{ form.submit(class="button-link") }}
+    </form>
+    {% endif %}
+</section>
+{% endblock %}

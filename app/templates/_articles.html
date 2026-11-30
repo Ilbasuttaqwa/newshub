@@ -2,7 +2,7 @@
 <section class="article-grid" aria-label="{{ page_title }}">
     {% for article in articles %}
     <article class="article-card">
-        {% if article.urlToImage %}
+        {% if article.urlToImage is defined and article.urlToImage %}
         <img class="article-image" src="{{ article.urlToImage }}" alt="" loading="lazy" decoding="async">
         {% else %}
         <div class="article-image image-placeholder" aria-hidden="true"><span>NH</span></div>
@@ -14,15 +14,24 @@
             {% else %}
             <h2 class="article-title">{{ article.title }}</h2>
             {% endif %}
-            {% if article.description %}
+            {% if article.description is defined and article.description %}
             <p class="article-description">{{ article.description }}</p>
+            {% elif article.summary is defined and article.summary %}
+            <p class="article-description">{{ article.summary }}</p>
             {% endif %}
             <div class="article-meta">
-                <span>{{ article.author }}</span>
-                {% if article.publishedAt %}
+                <span>{{ article.author or "Redaksi" }}</span>
+                {% if article.publishedAt is defined and article.publishedAt %}
                 <time datetime="{{ article.publishedAt }}">{{ article.publishedAt[:10] }}</time>
+                {% elif article.published_at is defined and article.published_at %}
+                <time datetime="{{ article.published_at.isoformat() }}">{{ article.published_at.strftime("%Y-%m-%d") }}</time>
                 {% endif %}
             </div>
+            {% if article.url and article.source.name %}
+            <a class="source-read-link" href="{{ article.url }}" target="_blank" rel="noopener noreferrer">
+                Baca selengkapnya di {{ article.source.name }}
+            </a>
+            {% endif %}
         </div>
     </article>
     {% endfor %}
@@ -33,4 +42,11 @@
     <h2>Belum ada berita</h2>
     <p>Berita untuk kategori ini belum tersedia. Silakan periksa kembali nanti.</p>
 </div>
+{% endif %}
+{% if pagination %}
+<nav class="pagination" aria-label="Halaman berita">
+    {% if pagination.previous_url %}<a href="{{ pagination.previous_url }}">Sebelumnya</a>{% endif %}
+    <span>Halaman {{ pagination.page }} dari {{ pagination.total_pages }}</span>
+    {% if pagination.next_url %}<a href="{{ pagination.next_url }}">Berikutnya</a>{% endif %}
+</nav>
 {% endif %}

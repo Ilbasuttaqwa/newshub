@@ -3,10 +3,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Ringkasan berita terbaru dari berbagai sumber terpercaya.">
+    <meta name="description" content="{{ meta_description|default('Ringkasan berita terbaru dari berbagai sumber terpercaya.', true) }}">
+    <meta name="robots" content="{{ page_robots|default('index,follow', true) }}">
+    <link rel="canonical" href="{{ canonical_url|default(request.base_url, true) }}">
+    <meta property="og:title" content="{{ page_title|default('News Hub', true) }}">
+    <meta property="og:description" content="{{ meta_description|default('Ringkasan berita terbaru dari berbagai sumber terpercaya.', true) }}">
+    <meta property="og:url" content="{{ canonical_url|default(request.base_url, true) }}">
+    <meta property="og:type" content="website">
     <meta name="theme-color" content="#10141b">
-    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" href="{{ url_for('system.favicon') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='assets/css/style.css') }}">
+    <link rel="alternate" type="application/rss+xml" title="NewsHub" href="{{ url_for('system.rss_feed') }}">
     <title>{% if page_title %}{{ page_title }} · {% endif %}News Hub</title>
 </head>
 <body>
@@ -20,6 +27,7 @@
                 <a href="{{ url_for('news.home') }}">Beranda</a>
                 <a href="{{ url_for('news.headlines') }}">Headline</a>
                 <a href="{{ url_for('news.articles') }}">Jelajahi</a>
+                <a href="{{ url_for('news.aggregate') }}">Agregat</a>
                 <a href="{{ url_for('news.detik_news') }}">Detik.com</a>
                 <a href="{{ url_for('news.sources') }}">Sumber</a>
                 <details class="category-menu">
@@ -33,12 +41,33 @@
                         <a href="{{ url_for('news.health') }}">Kesehatan</a>
                     </div>
                 </details>
+                <a href="{{ url_for('news.contact') }}">Kontak</a>
+                <a href="{{ url_for('news.takedown') }}">Penghapusan</a>
+                {% if current_user.is_authenticated %}
+                <a href="{{ url_for('admin.sources') }}">Admin</a>
+                <form class="nav-logout" method="post" action="{{ url_for('admin.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Keluar</button>
+                </form>
+                {% else %}
+                <a href="{{ url_for('admin.login') }}">Masuk admin</a>
+                {% endif %}
             </div>
+            <form class="site-search" method="get" action="{{ url_for('news.search') }}">
+                <label class="visually-hidden" for="site-search">Cari berita</label>
+                <input id="site-search" name="q" type="search" maxlength="100" placeholder="Cari berita">
+                <button type="submit">Cari</button>
+            </form>
             <span class="edition-label"><span class="status-dot"></span> Ringkasan berita Anda</span>
         </nav>
     </header>
 
     <main class="container page-shell">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <div class="notice notice-{{ category }}" role="status">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
         {% block content %}{% endblock %}
     </main>
 
