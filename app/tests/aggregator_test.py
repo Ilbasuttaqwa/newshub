@@ -10,7 +10,11 @@ from app.services.aggregator.ingest import (
     fetch_due_sources,
     fetch_source,
 )
-from app.services.aggregator.parser import FeedParseError, normalize_article_url, parse_feed
+from app.services.aggregator.parser import (
+    FeedParseError,
+    normalize_article_url,
+    parse_feed,
+)
 from app.services.aggregator.robots import RobotsPolicy, check_robots
 from app.services.http import HTTPResponse
 
@@ -60,8 +64,7 @@ class AggregatorTest(unittest.TestCase):
             {
                 "TESTING": True,
                 "AGGREGATOR_USER_AGENT": (
-                    "NewsHubBot/1.0 (+https://example.test/bot; "
-                    "ops@example.test)"
+                    "NewsHubBot/1.0 (+https://example.test/bot; ops@example.test)"
                 ),
                 "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
             }
@@ -118,9 +121,7 @@ class AggregatorTest(unittest.TestCase):
         safe_get_mock.assert_called_once()
         self.assertEqual(safe_get_mock.call_args.kwargs["timeout"], (1, 3))
         self.assertEqual(safe_get_mock.call_args.kwargs["max_retries"], 1)
-        self.assertEqual(
-            safe_get_mock.call_args.kwargs["max_retry_after_seconds"], 2
-        )
+        self.assertEqual(safe_get_mock.call_args.kwargs["max_retry_after_seconds"], 2)
 
     @patch("app.services.aggregator.ingest.safe_get")
     def test_fetch_persists_only_metadata_and_updates_validators(self, safe_get_mock):
@@ -141,9 +142,7 @@ class AggregatorTest(unittest.TestCase):
         self.assertTrue(safe_get_mock.call_args.kwargs["aggregator"])
         self.assertEqual(safe_get_mock.call_args.kwargs["timeout"], (1, 3))
         self.assertEqual(safe_get_mock.call_args.kwargs["max_retries"], 1)
-        self.assertEqual(
-            safe_get_mock.call_args.kwargs["max_retry_after_seconds"], 2
-        )
+        self.assertEqual(safe_get_mock.call_args.kwargs["max_retry_after_seconds"], 2)
 
     @patch("app.services.aggregator.ingest.safe_get")
     def test_fetch_deduplicates_and_uses_conditional_get_for_304(self, safe_get_mock):
@@ -160,7 +159,9 @@ class AggregatorTest(unittest.TestCase):
 
         self.assertEqual(first.item_count, 1)
         self.assertEqual(second.status, "not_modified")
-        self.assertEqual(db.session.execute(db.select(ExternalItem)).scalars().all().__len__(), 1)
+        self.assertEqual(
+            db.session.execute(db.select(ExternalItem)).scalars().all().__len__(), 1
+        )
         self.assertEqual(
             safe_get_mock.call_args_list[1].kwargs["headers"]["If-None-Match"],
             '"old"',

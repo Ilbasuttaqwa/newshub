@@ -2,8 +2,21 @@ import re
 from urllib.parse import urlsplit
 
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, IntegerField, PasswordField, StringField, SubmitField, TextAreaField
-from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
+from wtforms import (
+    BooleanField,
+    IntegerField,
+    PasswordField,
+    StringField,
+    SubmitField,
+    TextAreaField,
+)
+from wtforms.validators import (
+    DataRequired,
+    Length,
+    NumberRange,
+    Optional,
+    ValidationError,
+)
 
 
 class AdminLoginForm(FlaskForm):
@@ -16,9 +29,7 @@ class AdminLoginForm(FlaskForm):
 
 
 class SourceForm(FlaskForm):
-    name = StringField(
-        "Nama sumber", validators=[DataRequired(), Length(max=120)]
-    )
+    name = StringField("Nama sumber", validators=[DataRequired(), Length(max=120)])
     homepage_url = StringField(
         "URL beranda", validators=[DataRequired(), Length(max=2048)]
     )

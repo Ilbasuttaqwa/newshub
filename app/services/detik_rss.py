@@ -76,10 +76,7 @@ def _article_url(value: str, feed_url: str) -> str:
     hostname = (parsed.hostname or "").lower().rstrip(".")
     if (
         parsed.scheme != "https"
-        or (
-            not hostname.endswith(".detik.com")
-            and hostname != "detik.com"
-        )
+        or (not hostname.endswith(".detik.com") and hostname != "detik.com")
         or parsed.username is not None
         or parsed.password is not None
     ):
@@ -91,7 +88,9 @@ def _parse_feed(content: bytes, feed_url: str) -> list[Articles]:
     try:
         root = ElementTree.fromstring(content)
     except ElementTree.ParseError as error:
-        raise DetikScraperError("RSS Detik mengirim format yang tidak valid.") from error
+        raise DetikScraperError(
+            "RSS Detik mengirim format yang tidak valid."
+        ) from error
 
     articles = []
     seen_urls = set()
@@ -152,7 +151,9 @@ def _request_feed(feed_url: str, headers: dict[str, str]) -> HTTPResponse:
 
 def get_detik_articles() -> list[Articles]:
     if not current_app.config.get("DETIK_FEED_ENABLED"):
-        raise DetikScraperError("RSS Detik dinonaktifkan sampai pemilik mengaktifkannya.")
+        raise DetikScraperError(
+            "RSS Detik dinonaktifkan sampai pemilik mengaktifkannya."
+        )
     if not current_app.config.get("DETIK_PERMISSION_VERIFIED"):
         raise DetikScraperError("Izin penggunaan RSS Detik belum diverifikasi.")
 
@@ -172,7 +173,9 @@ def get_detik_articles() -> list[Articles]:
     response = _request_feed(feed_url, _request_headers(keys))
     if response.status_code == 304:
         if cached_articles is None:
-            raise DetikScraperError("RSS Detik mengirim 304 tanpa data cache sebelumnya.")
+            raise DetikScraperError(
+                "RSS Detik mengirim 304 tanpa data cache sebelumnya."
+            )
         articles = cached_articles
     else:
         try:

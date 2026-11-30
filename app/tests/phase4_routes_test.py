@@ -104,7 +104,7 @@ class PhaseFourRoutesTest(unittest.TestCase):
         self.assertIn(b"Berita teknologi 1", search.data)
         self.assertIn(b"Berita teknologi 1", category.data)
         self.assertIn(b"Penerbit uji", sources.data)
-        self.assertIn(b"rel=\"noopener noreferrer\"", aggregate.data)
+        self.assertIn(b'rel="noopener noreferrer"', aggregate.data)
 
     def test_aggregator_paginates_and_validates_search_parameters(self):
         for index in range(1, 22):
@@ -310,9 +310,7 @@ class PhaseFourRoutesTest(unittest.TestCase):
         self.assertEqual(toggled.status_code, 200)
         self.assertTrue(source.enabled)
         self.assertEqual(self.client.get("/admin/fetch-logs").status_code, 200)
-        self.assertEqual(
-            self.client.get("/admin/takedown-requests").status_code, 200
-        )
+        self.assertEqual(self.client.get("/admin/takedown-requests").status_code, 200)
 
         request = TakedownRequest(
             contact_email="reader@example.test",
@@ -352,7 +350,21 @@ class PhaseFourRoutesTest(unittest.TestCase):
 
     def test_cron_requires_bearer_secret_and_runs_without_csrf_token(self):
         unauthorized = self.client.post("/api/cron/fetch-feeds")
+        unauthorized_get = self.client.get("/api/cron/fetch-feeds")
+        incorrect = self.client.post(
+            "/api/cron/fetch-feeds",
+            headers={"Authorization": "Bearer incorrect-secret"},
+        )
+        unauthorized_cleanup = self.client.post("/api/cron/cleanup")
+        incorrect_cleanup = self.client.get(
+            "/api/cron/cleanup",
+            headers={"Authorization": "Bearer incorrect-secret"},
+        )
         authorized = self.client.post(
+            "/api/cron/fetch-feeds",
+            headers={"Authorization": "Bearer cron-test-secret"},
+        )
+        authorized_get = self.client.get(
             "/api/cron/fetch-feeds",
             headers={"Authorization": "Bearer cron-test-secret"},
         )
@@ -360,23 +372,36 @@ class PhaseFourRoutesTest(unittest.TestCase):
             "/api/cron/cleanup",
             headers={"Authorization": "Bearer cron-test-secret"},
         )
+        cleanup_get = self.client.get(
+            "/api/cron/cleanup",
+            headers={"Authorization": "Bearer cron-test-secret"},
+        )
 
         self.assertEqual(unauthorized.status_code, 401)
+        self.assertEqual(unauthorized_get.status_code, 401)
+        self.assertEqual(incorrect.status_code, 401)
+        self.assertEqual(unauthorized_cleanup.status_code, 401)
+        self.assertEqual(incorrect_cleanup.status_code, 401)
         self.assertEqual(authorized.status_code, 200)
         self.assertEqual(authorized.json["processed"], 0)
+        self.assertEqual(authorized_get.status_code, 200)
         self.assertEqual(cleanup.status_code, 200)
+        self.assertEqual(cleanup_get.status_code, 200)
 
     def test_aggregator_cli_fetches_due_or_selected_source(self):
         runner = self.app.test_cli_runner()
         result = FetchResult(3, "success", "Feed berhasil diperbarui.", 2)
 
-        with patch(
-            "app.services.aggregator.ingest.fetch_due_sources",
-            return_value=[result],
-        ) as fetch_due, patch(
-            "app.services.aggregator.ingest.fetch_source",
-            return_value=result,
-        ) as fetch_source:
+        with (
+            patch(
+                "app.services.aggregator.ingest.fetch_due_sources",
+                return_value=[result],
+            ) as fetch_due,
+            patch(
+                "app.services.aggregator.ingest.fetch_source",
+                return_value=result,
+            ) as fetch_source,
+        ):
             due_result = runner.invoke(args=["aggregator", "fetch"])
             selected_result = runner.invoke(
                 args=["aggregator", "fetch", "--source", "3"]
@@ -399,9 +424,7 @@ class PhaseFourRoutesTest(unittest.TestCase):
         self.assertIn(b"Disallow: /admin", robots.data)
         self.assertEqual(sitemap.status_code, 200)
         self.assertIn(b"https://newshub.example.test/", sitemap.data)
-        self.assertIn(
-            b"https://newshub.example.test/category/business", sitemap.data
-        )
+        self.assertIn(b"https://newshub.example.test/category/business", sitemap.data)
         self.assertEqual(feed.status_code, 200)
         self.assertIn(b"Ringkasan singkat.", feed.data)
         self.assertEqual(feed.mimetype, "application/rss+xml")

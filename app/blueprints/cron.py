@@ -2,7 +2,7 @@ import hmac
 
 from flask import Blueprint, current_app, jsonify, request
 
-from ..extensions import csrf
+from ..extensions import csrf, limiter
 from ..services.aggregator.ingest import (
     cleanup_old_items,
     fetch_due_sources,
@@ -17,9 +17,9 @@ def _authorized() -> bool:
     if not expected:
         current_app.logger.error("CRON_SECRET is not configured.")
         return False
-    scheme, separator, supplied = request.headers.get(
-        "Authorization", ""
-    ).partition(" ")
+    scheme, separator, supplied = request.headers.get("Authorization", "").partition(
+        " "
+    )
     return (
         separator == " "
         and scheme.lower() == "bearer"
@@ -27,8 +27,9 @@ def _authorized() -> bool:
     )
 
 
-@cron.post("/fetch-feeds")
+@cron.route("/fetch-feeds", methods=["GET", "POST"])
 @csrf.exempt
+@limiter.limit("30 per minute")
 def fetch_feeds():
     if not _authorized():
         status = 503 if not current_app.config.get("CRON_SECRET") else 401
@@ -37,8 +38,9 @@ def fetch_feeds():
     return jsonify(processed=len(results), results=fetch_results_as_dict(results))
 
 
-@cron.post("/cleanup")
+@cron.route("/cleanup", methods=["GET", "POST"])
 @csrf.exempt
+@limiter.limit("30 per minute")
 def cleanup():
     if not _authorized():
         status = 503 if not current_app.config.get("CRON_SECRET") else 401

@@ -28,9 +28,10 @@ def check_robots(feed_url: str) -> RobotsPolicy:
 
     user_agent = current_app.config["AGGREGATOR_USER_AGENT"]
     cache_material = f"{parsed.scheme}://{parsed.netloc}|{user_agent}"
-    cache_key = "aggregator:robots:" + hashlib.sha256(
-        cache_material.encode("utf-8")
-    ).hexdigest()
+    cache_key = (
+        "aggregator:robots:"
+        + hashlib.sha256(cache_material.encode("utf-8")).hexdigest()
+    )
     cached = cache.get(cache_key)
     if cached is not None:
         return RobotsPolicy(**cached)

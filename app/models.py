@@ -61,9 +61,7 @@ class Source(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     homepage_url: Mapped[str] = mapped_column(String(2048), nullable=False)
-    feed_url: Mapped[str] = mapped_column(
-        String(2048), unique=True, nullable=False
-    )
+    feed_url: Mapped[str] = mapped_column(String(2048), unique=True, nullable=False)
     method: Mapped[str] = mapped_column(String(16), nullable=False, default="rss")
     robots_checked_at: Mapped[datetime | None] = mapped_column(
         db.DateTime(timezone=True)
@@ -71,16 +69,10 @@ class Source(db.Model):
     robots_allowed: Mapped[bool] = mapped_column(default=False, nullable=False)
     robots_crawl_delay: Mapped[float | None] = mapped_column(db.Float)
     tos_url: Mapped[str] = mapped_column(String(2048), default="", nullable=False)
-    license_notes: Mapped[str] = mapped_column(
-        String(1000), default="", nullable=False
-    )
-    permission_verified: Mapped[bool] = mapped_column(
-        default=False, nullable=False
-    )
+    license_notes: Mapped[str] = mapped_column(String(1000), default="", nullable=False)
+    permission_verified: Mapped[bool] = mapped_column(default=False, nullable=False)
     enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
-    fetch_interval_minutes: Mapped[int] = mapped_column(
-        default=30, nullable=False
-    )
+    fetch_interval_minutes: Mapped[int] = mapped_column(default=30, nullable=False)
     etag: Mapped[str | None] = mapped_column(String(512))
     last_modified: Mapped[str | None] = mapped_column(String(256))
     last_fetched_at: Mapped[datetime | None] = mapped_column(
@@ -118,9 +110,7 @@ class ExternalItem(db.Model):
     title: Mapped[str] = mapped_column(String(500), nullable=False)
     summary: Mapped[str] = mapped_column(String(300), default="", nullable=False)
     url: Mapped[str] = mapped_column(String(2048), nullable=False)
-    url_hash: Mapped[str] = mapped_column(
-        String(64), unique=True, nullable=False
-    )
+    url_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     author: Mapped[str] = mapped_column(String(150), default="", nullable=False)
     category: Mapped[str] = mapped_column(
         String(40), default="", nullable=False, index=True
@@ -149,9 +139,7 @@ class SourceFetchLog(db.Model):
     started_at: Mapped[datetime] = mapped_column(
         db.DateTime(timezone=True), default=_utc_now, nullable=False, index=True
     )
-    completed_at: Mapped[datetime | None] = mapped_column(
-        db.DateTime(timezone=True)
-    )
+    completed_at: Mapped[datetime | None] = mapped_column(db.DateTime(timezone=True))
     source: Mapped[Source] = relationship(back_populates="fetch_logs")
 
 

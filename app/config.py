@@ -48,9 +48,7 @@ class Config:
                 "NEWS_API_PRODUCTION_ALLOWED"
             ),
             "REDIS_URL": os.getenv("REDIS_URL", "").strip(),
-            "AGGREGATOR_USER_AGENT": os.getenv(
-                "AGGREGATOR_USER_AGENT", ""
-            ).strip(),
+            "AGGREGATOR_USER_AGENT": os.getenv("AGGREGATOR_USER_AGENT", "").strip(),
             "AGGREGATOR_CONTACT_EMAIL": os.getenv(
                 "AGGREGATOR_CONTACT_EMAIL", ""
             ).strip(),
@@ -58,12 +56,16 @@ class Config:
                 "DETIK_RSS_URL", "https://news.detik.com/rss"
             ).strip(),
             "DETIK_FEED_ENABLED": _environment_flag("DETIK_FEED_ENABLED"),
-            "DETIK_PERMISSION_VERIFIED": _environment_flag(
-                "DETIK_PERMISSION_VERIFIED"
-            ),
+            "DETIK_PERMISSION_VERIFIED": _environment_flag("DETIK_PERMISSION_VERIFIED"),
             "CACHE_TYPE": cls.CACHE_TYPE,
             "CACHE_DEFAULT_TIMEOUT": 120,
             "CACHE_THRESHOLD": 128,
+            "RATELIMIT_ENABLED": _environment_flag("RATELIMIT_ENABLED", default=True),
+            "RATELIMIT_STORAGE_URI": os.getenv(
+                "RATELIMIT_STORAGE_URI", "memory://"
+            ).strip(),
+            "RATELIMIT_DEFAULT": "300 per minute",
+            "PROXY_FIX_ENABLED": False,
             "NEWS_API_CACHE_TTL": 120,
             "DETIK_CACHE_TTL": 900,
             "HTTP_TIMEOUT": (3.05, 10),
@@ -101,11 +103,11 @@ class TestConfig(Config):
             {
                 "TESTING": True,
                 "SECRET_KEY": "test-secret-key",
+                "RATELIMIT_ENABLED": False,
                 "DETIK_FEED_ENABLED": False,
                 "DETIK_PERMISSION_VERIFIED": False,
                 "AGGREGATOR_USER_AGENT": (
-                    "NewsHubBot/1.0 (+https://example.test/bot; "
-                    "tests@example.test)"
+                    "NewsHubBot/1.0 (+https://example.test/bot; tests@example.test)"
                 ),
                 "AGGREGATOR_CONTACT_EMAIL": "tests@example.test",
                 "HTTP_RETRY_BACKOFF": 0,
@@ -123,10 +125,14 @@ class ProductionConfig(Config):
         config = super().from_environment()
         config["SESSION_COOKIE_SECURE"] = True
         config["CACHE_REDIS_URL"] = config["REDIS_URL"]
+        config["RATELIMIT_STORAGE_URI"] = config["REDIS_URL"]
+        config["RATELIMIT_ENABLED"] = True
+        config["PROXY_FIX_ENABLED"] = True
         config["SQLALCHEMY_ENGINE_OPTIONS"] = {
             "pool_pre_ping": True,
-            "pool_size": 5,
-            "max_overflow": 2,
+            "pool_size": 2,
+            "max_overflow": 1,
+            "pool_recycle": 300,
         }
         return config
 
@@ -177,20 +183,28 @@ def validate_config(config: Mapping[str, object]) -> None:
         and aggregator_contact not in user_agent
     ):
         missing.append("AGGREGATOR_USER_AGENT (harus mencantumkan kontak)")
-    if config.get("DETIK_FEED_ENABLED") and not config.get(
-        "DETIK_PERMISSION_VERIFIED"
-    ):
+    if config.get("DETIK_FEED_ENABLED") and not config.get("DETIK_PERMISSION_VERIFIED"):
         missing.append("DETIK_PERMISSION_VERIFIED")
-    if config.get("NEWS_API_PRODUCTION_ALLOWED") and not str(
-        config.get("NEWS_API_KEY", "")
-    ).strip():
+    cron_secret = str(config.get("CRON_SECRET", ""))
+    if cron_secret and len(cron_secret) < 16:
+        missing.append("CRON_SECRET (minimal 16 karakter)")
+    if (
+        config.get("NEWS_API_PRODUCTION_ALLOWED")
+        and not str(config.get("NEWS_API_KEY", "")).strip()
+    ):
         missing.append("NEWS_API_KEY")
     site_url = str(config.get("SITE_URL", ""))
     if site_url and not site_url.startswith("https://"):
         missing.append("SITE_URL (harus HTTPS)")
     database_uri = str(config.get("SQLALCHEMY_DATABASE_URI", ""))
-    if database_uri and database_uri.startswith("sqlite:"):
+    if database_uri and not database_uri.startswith(("postgresql://", "postgresql+")):
         missing.append("DATABASE_URL (production harus PostgreSQL)")
+    redis_url = str(config.get("REDIS_URL", ""))
+    if redis_url and not redis_url.startswith(("redis://", "rediss://")):
+        missing.append("REDIS_URL (harus menggunakan redis:// atau rediss://)")
+    rate_limit_storage = str(config.get("RATELIMIT_STORAGE_URI", ""))
+    if not rate_limit_storage.startswith(("redis://", "rediss://")):
+        missing.append("RATELIMIT_STORAGE_URI (production harus Redis)")
 
     if missing:
         names = ", ".join(missing)

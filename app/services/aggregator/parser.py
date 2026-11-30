@@ -62,8 +62,7 @@ def normalize_article_url(value: str) -> str:
     query = [
         (key, item)
         for key, item in parse_qsl(parsed.query, keep_blank_values=True)
-        if not key.lower().startswith("utm_")
-        and key.lower() not in TRACKING_PARAMETERS
+        if not key.lower().startswith("utm_") and key.lower() not in TRACKING_PARAMETERS
     ]
     path = parsed.path.rstrip("/") or "/"
     netloc = f"[{hostname}]" if ":" in hostname else hostname

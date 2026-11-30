@@ -1,1 +1,1 @@
-web: gunicorn main:app --workers 2 --timeout 30
+web: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60

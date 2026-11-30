@@ -59,7 +59,9 @@ def _request(endpoint, *, response_key, **params):
             "Layanan berita tidak dapat dihubungi. Silakan coba beberapa saat lagi."
         ) from error
     except (UnicodeDecodeError, ValueError) as error:
-        raise NewsAPIError("Layanan berita mengirim respons yang tidak valid.") from error
+        raise NewsAPIError(
+            "Layanan berita mengirim respons yang tidak valid."
+        ) from error
 
     if not isinstance(payload, dict):
         raise NewsAPIError("Layanan berita mengirim format respons yang tidak dikenal.")

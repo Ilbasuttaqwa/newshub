@@ -1,7 +1,7 @@
 from flask import Blueprint, abort, current_app, render_template, request, url_for
 
 from .detik_scraper import get_detik_articles
-from .extensions import db
+from .extensions import db, limiter
 from .forms import TakedownRequestForm
 from .models import TakedownRequest
 from .request import (
@@ -257,9 +257,7 @@ def _pagination(page: int, total_pages: int, endpoint: str, **values):
             url_for(endpoint, page=page - 1, **values) if page > 1 else None
         ),
         "next_url": (
-            url_for(endpoint, page=page + 1, **values)
-            if page < total_pages
-            else None
+            url_for(endpoint, page=page + 1, **values) if page < total_pages else None
         ),
     }
 
@@ -310,7 +308,9 @@ def search():
         selected_category="",
         search_query=query,
         page_title="Hasil pencarian",
-        page_intro=f"Hasil pencarian untuk “{query}”." if query else "Masukkan kata kunci untuk mencari ringkasan berita.",
+        page_intro=f"Hasil pencarian untuk “{query}”."
+        if query
+        else "Masukkan kata kunci untuk mencari ringkasan berita.",
         meta_description="Cari ringkasan berita dari sumber yang diverifikasi.",
         page_robots="noindex,follow",
         canonical_url=_canonical_url(),
@@ -336,6 +336,7 @@ def contact():
 
 
 @news.route("/permintaan-penghapusan", methods=["GET", "POST"])
+@limiter.limit("5 per hour", methods=["POST"])
 def takedown():
     form = TakedownRequestForm()
     submitted = False

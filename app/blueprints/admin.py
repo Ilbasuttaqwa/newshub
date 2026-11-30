@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash
 
 from ..admin_auth import AdminUser
-from ..extensions import db
+from ..extensions import db, limiter
 from ..forms import AdminLoginForm, SourceForm
 from ..models import ExternalItem, Source, SourceFetchLog, TakedownRequest
 from ..services.aggregator.ingest import fetch_source
@@ -51,6 +51,7 @@ def _get_source(source_id: int) -> Source:
 
 
 @admin.route("/login", methods=["GET", "POST"])
+@limiter.limit("5 per minute", methods=["POST"])
 def login():
     if current_user.is_authenticated:
         return redirect(url_for("admin.sources"))
@@ -75,8 +76,7 @@ def login():
             if hmac.compare_digest(form.username.data, username) and password_matches:
                 login_user(AdminUser(username), remember=False)
                 return redirect(
-                    _safe_next_url(request.args.get("next"))
-                    or url_for("admin.sources")
+                    _safe_next_url(request.args.get("next")) or url_for("admin.sources")
                 )
             flash("Nama pengguna atau kata sandi tidak cocok.", "error")
 
@@ -130,9 +130,7 @@ def _source_form(source: Source | None = None):
     form = SourceForm(obj=source)
     if form.validate_on_submit():
         original_feed_url = source.feed_url if source else ""
-        feed_changed = (
-            source is None or form.feed_url.data.strip() != original_feed_url
-        )
+        feed_changed = source is None or form.feed_url.data.strip() != original_feed_url
         if source is None:
             source = Source()
             db.session.add(source)
@@ -209,9 +207,12 @@ def toggle_source(source_id: int):
 @login_required
 def takedown_source(source_id: int):
     source = _get_source(source_id)
-    deleted = db.session.execute(
-        delete(ExternalItem).where(ExternalItem.source_id == source_id)
-    ).rowcount or 0
+    deleted = (
+        db.session.execute(
+            delete(ExternalItem).where(ExternalItem.source_id == source_id)
+        ).rowcount
+        or 0
+    )
     source.enabled = False
     source.last_status = "Dinonaktifkan dan seluruh item dihapus atas permintaan."
     db.session.add(
@@ -231,9 +232,7 @@ def takedown_source(source_id: int):
 @login_required
 def fetch_logs():
     logs = db.session.execute(
-        select(SourceFetchLog)
-        .order_by(SourceFetchLog.started_at.desc())
-        .limit(100)
+        select(SourceFetchLog).order_by(SourceFetchLog.started_at.desc()).limit(100)
     ).scalars()
     return render_template(
         "admin/fetch_logs.html",

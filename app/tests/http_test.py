@@ -1,5 +1,5 @@
-import unittest
 import time
+import unittest
 from unittest.mock import Mock, patch
 
 from app import create_app
@@ -28,8 +28,7 @@ class SafeHTTPTest(unittest.TestCase):
                 "HTTP_RETRY_BACKOFF": 0.1,
                 "HTTP_MAX_RETRY_AFTER_SECONDS": 2,
                 "AGGREGATOR_USER_AGENT": (
-                    "NewsHubBot/1.0 (+https://example.test/bot; "
-                    "ops@example.test)"
+                    "NewsHubBot/1.0 (+https://example.test/bot; ops@example.test)"
                 ),
                 "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
             }
@@ -37,9 +36,7 @@ class SafeHTTPTest(unittest.TestCase):
         self.context = self.app.app_context()
         self.context.push()
         self.addCleanup(self.context.pop)
-        self.resolve_host = patch(
-            "app.services.http._resolve_public_host"
-        )
+        self.resolve_host = patch("app.services.http._resolve_public_host")
         self.resolve_host.start()
         self.addCleanup(self.resolve_host.stop)
 
@@ -57,9 +54,7 @@ class SafeHTTPTest(unittest.TestCase):
         self.assertEqual(get.call_args.kwargs["timeout"], (3.05, 10))
         self.assertFalse(get.call_args.kwargs["allow_redirects"])
         self.assertTrue(get.call_args.kwargs["stream"])
-        self.assertEqual(
-            get.call_args.kwargs["headers"]["User-Agent"], "NewsHub/1.0"
-        )
+        self.assertEqual(get.call_args.kwargs["headers"]["User-Agent"], "NewsHub/1.0")
 
     @patch("app.services.http.requests.get")
     def test_rejects_private_ip_and_unlisted_host_before_request(self, get):
@@ -104,7 +99,9 @@ class SafeHTTPTest(unittest.TestCase):
             make_response(url="https://newsapi.org/v2/next"),
         ]
 
-        response = safe_get("https://newsapi.org/v2/test", allowed_hosts={"newsapi.org"})
+        response = safe_get(
+            "https://newsapi.org/v2/test", allowed_hosts={"newsapi.org"}
+        )
 
         self.assertEqual(response.url, "https://newsapi.org/v2/next")
         self.assertEqual(get.call_count, 2)
@@ -176,7 +173,9 @@ class SafeHTTPTest(unittest.TestCase):
             make_response(),
         ]
 
-        response = safe_get("https://newsapi.org/v2/test", allowed_hosts={"newsapi.org"})
+        response = safe_get(
+            "https://newsapi.org/v2/test", allowed_hosts={"newsapi.org"}
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(get.call_count, 2)

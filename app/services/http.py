@@ -33,7 +33,7 @@ class HTTPResponse:
         for parameter in content_type.split(";")[1:]:
             key, separator, value = parameter.strip().partition("=")
             if separator and key.lower() == "charset":
-                charset = value.strip('"\' ')
+                charset = value.strip("\"' ")
                 break
         return self.content.decode(charset, errors="replace")
 
@@ -137,7 +137,9 @@ def _read_bounded(response, maximum: int) -> bytes:
             if int(content_length) > maximum:
                 raise SafeHTTPError("Respons upstream melampaui batas ukuran.")
         except ValueError as error:
-            raise SafeHTTPError("Header ukuran respons upstream tidak valid.") from error
+            raise SafeHTTPError(
+                "Header ukuran respons upstream tidak valid."
+            ) from error
 
     chunks = []
     total = 0
@@ -178,11 +180,7 @@ def safe_get(
     maximum_bytes = int(_setting("HTTP_MAX_RESPONSE_BYTES", 2 * 1024 * 1024))
     maximum_redirects = min(int(_setting("HTTP_MAX_REDIRECTS", 3)), 3)
     retries = max(
-        int(
-            _setting("HTTP_MAX_RETRIES", 2)
-            if max_retries is None
-            else max_retries
-        ),
+        int(_setting("HTTP_MAX_RETRIES", 2) if max_retries is None else max_retries),
         0,
     )
     maximum_retry_after = float(
@@ -257,9 +255,7 @@ def safe_get(
                     response.headers.get("Retry-After"), maximum_retry_after
                 )
                 response.close()
-                retry_delay = (
-                    delay if delay is not None else backoff * (2**attempt)
-                )
+                retry_delay = delay if delay is not None else backoff * (2**attempt)
                 if retry_delay > 0:
                     time.sleep(retry_delay)
                 break

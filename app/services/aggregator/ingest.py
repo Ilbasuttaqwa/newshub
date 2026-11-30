@@ -58,9 +58,7 @@ def _finish(
     return FetchResult(source.id, status, message[:500], item_count)
 
 
-def _record_failure(
-    source: Source, log: SourceFetchLog, message: str
-) -> FetchResult:
+def _record_failure(source: Source, log: SourceFetchLog, message: str) -> FetchResult:
     source.fail_count += 1
     if source.fail_count >= FAILURE_DISABLE_THRESHOLD:
         source.enabled = False
@@ -212,35 +210,41 @@ def _robots_check_due(source: Source, now: datetime) -> bool:
     checked_at = source.robots_checked_at
     if checked_at is None:
         return True
-    return now - _as_utc(checked_at) >= timedelta(
-        seconds=ROBOTS_CACHE_TTL_SECONDS
-    )
+    return now - _as_utc(checked_at) >= timedelta(seconds=ROBOTS_CACHE_TTL_SECONDS)
 
 
 def fetch_due_sources() -> list[FetchResult]:
-    sources = db.session.execute(
-        select(Source)
-        .where(Source.enabled.is_(True), Source.permission_verified.is_(True))
-        .order_by(Source.last_fetched_at.asc().nulls_first(), Source.id.asc())
-        .limit(100)
-    ).scalars().all()
+    sources = (
+        db.session.execute(
+            select(Source)
+            .where(Source.enabled.is_(True), Source.permission_verified.is_(True))
+            .order_by(Source.last_fetched_at.asc().nulls_first(), Source.id.asc())
+            .limit(100)
+        )
+        .scalars()
+        .all()
+    )
     now = datetime.now(timezone.utc)
-    due_sources = [
-        source for source in sources if _is_due(source, now)
-    ][:MAX_FETCHES_PER_CRON]
-    return [
-        fetch_source(source.id) for source in due_sources
+    due_sources = [source for source in sources if _is_due(source, now)][
+        :MAX_FETCHES_PER_CRON
     ]
+    return [fetch_source(source.id) for source in due_sources]
 
 
 def cleanup_old_items(retention_days: int) -> dict[str, int]:
     cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
-    deleted_items = db.session.execute(
-        delete(ExternalItem).where(ExternalItem.fetched_at < cutoff)
-    ).rowcount or 0
-    deleted_requests = db.session.execute(
-        delete(TakedownRequest).where(TakedownRequest.created_at < cutoff)
-    ).rowcount or 0
+    deleted_items = (
+        db.session.execute(
+            delete(ExternalItem).where(ExternalItem.fetched_at < cutoff)
+        ).rowcount
+        or 0
+    )
+    deleted_requests = (
+        db.session.execute(
+            delete(TakedownRequest).where(TakedownRequest.created_at < cutoff)
+        ).rowcount
+        or 0
+    )
     db.session.commit()
     return {"items": deleted_items, "takedown_requests": deleted_requests}
 

@@ -4,17 +4,17 @@ from datetime import datetime
 import click
 from dotenv import load_dotenv
 from flask import Flask, current_app, render_template
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-load_dotenv()
-
-from .config import load_config, validate_config
 from .admin_auth import AdminUser
+from .config import load_config, validate_config
 from .detik_scraper import DetikScraperError
-from .extensions import cache, csrf, db, login_manager, migrate
+from .extensions import cache, csrf, db, limiter, login_manager, migrate
 from .request import NewsAPIError
 
 
 def create_app(test_config=None, *, config_name=None):
+    load_dotenv()
     environment = (config_name or os.getenv("APP_ENV", "development")).lower()
     if (
         config_name is None
@@ -24,16 +24,30 @@ def create_app(test_config=None, *, config_name=None):
     ):
         environment = "testing"
 
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        static_folder="../public/static",
+        static_url_path="/static",
+    )
     app.config.from_mapping(load_config(environment))
     if test_config is not None:
         app.config.update(test_config)
     app.config["APP_ENV"] = environment
     validate_config(app.config)
+    if app.config.get("PROXY_FIX_ENABLED"):
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=1,
+            x_proto=1,
+            x_host=0,
+            x_port=0,
+            x_prefix=0,
+        )
     cache.init_app(app)
     db.init_app(app)
     migrate.init_app(app, db)
     login_manager.init_app(app)
+    limiter.init_app(app)
 
     @login_manager.user_loader
     def load_admin_user(user_id):
@@ -72,9 +86,7 @@ def create_app(test_config=None, *, config_name=None):
             click.echo("Tidak ada sumber yang perlu diambil.")
             return
         for result in results:
-            click.echo(
-                f"Sumber {result.source_id}: {result.status} - {result.message}"
-            )
+            click.echo(f"Sumber {result.source_id}: {result.status} - {result.message}")
         if any(
             result.status in {"error", "robots_blocked", "not_found"}
             for result in results
@@ -88,6 +100,29 @@ def create_app(test_config=None, *, config_name=None):
     @app.context_processor
     def inject_current_year():
         return {"current_year": datetime.now().year}
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault(
+            "Referrer-Policy", "strict-origin-when-cross-origin"
+        )
+        response.headers.setdefault(
+            "Permissions-Policy",
+            "camera=(), microphone=(), geolocation=()",
+        )
+        response.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'self'; object-src 'none'; "
+            "frame-ancestors 'none'; form-action 'self'; "
+            "img-src 'self' https: data:; "
+            "style-src 'self'; script-src 'self'; connect-src 'self'",
+        )
+        if app.config.get("SESSION_COOKIE_SECURE"):
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return response
 
     @app.errorhandler(NewsAPIError)
     def handle_news_api_error(error):
@@ -133,6 +168,18 @@ def create_app(test_config=None, *, config_name=None):
                 meta_description="Layanan mengalami gangguan sementara.",
             ),
             500,
+        )
+
+    @app.errorhandler(429)
+    def handle_rate_limit_exceeded(error):
+        app.logger.info("Request rate limit exceeded: %s", error.description)
+        return (
+            render_template(
+                "errors/429.html",
+                page_title="Terlalu banyak permintaan",
+                meta_description="Tunggu sebentar sebelum mencoba lagi.",
+            ),
+            429,
         )
 
     return app

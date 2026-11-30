@@ -1,12 +1,13 @@
-from contextlib import ExitStack
 import json
 import unittest
+from contextlib import ExitStack
 from unittest.mock import Mock, patch
+
+from werkzeug.security import generate_password_hash
 
 from app import create_app
 from app.models import Articles
 from app.request import NewsAPIError, businessArticles, get_news_source, techArticles
-from werkzeug.security import generate_password_hash
 
 
 def make_response(payload):
@@ -22,9 +23,7 @@ def make_response(payload):
 class NewsRequestTest(unittest.TestCase):
     def setUp(self):
         self.api_key = f"test-key-{self._testMethodName}"
-        self.app = create_app(
-            {"TESTING": True, "NEWS_API_KEY": self.api_key}
-        )
+        self.app = create_app({"TESTING": True, "NEWS_API_KEY": self.api_key})
         self.client = self.app.test_client()
         self.resolve_host = patch("app.services.http._resolve_public_host")
         self.resolve_host.start()
@@ -32,21 +31,25 @@ class NewsRequestTest(unittest.TestCase):
 
     @patch("app.request.requests.get")
     def test_category_articles_are_normalized_and_use_timeout(self, get):
-        sources_response = make_response({
-            "status": "ok",
-            "sources": [{"id": "test-source", "name": "Test News"}],
-        })
-        articles_response = make_response({
-            "status": "ok",
-            "articles": [
-                {
-                    "source": {"id": "test-source", "name": "Test News"},
-                    "title": "A test story",
-                    "url": "https://example.com/story",
-                    "publishedAt": "2025-01-02T03:04:05Z",
-                }
-            ],
-        })
+        sources_response = make_response(
+            {
+                "status": "ok",
+                "sources": [{"id": "test-source", "name": "Test News"}],
+            }
+        )
+        articles_response = make_response(
+            {
+                "status": "ok",
+                "articles": [
+                    {
+                        "source": {"id": "test-source", "name": "Test News"},
+                        "title": "A test story",
+                        "url": "https://example.com/story",
+                        "publishedAt": "2025-01-02T03:04:05Z",
+                    }
+                ],
+            }
+        )
         get.side_effect = [sources_response, articles_response]
 
         with self.app.app_context():
@@ -62,26 +65,26 @@ class NewsRequestTest(unittest.TestCase):
         sources_call, headlines_call = get.call_args_list
         self.assertEqual(sources_call.kwargs["params"]["category"], "business")
         self.assertEqual(sources_call.kwargs["params"]["country"], "id")
-        self.assertEqual(
-            sources_call.kwargs["headers"]["X-Api-Key"], self.api_key
-        )
+        self.assertEqual(sources_call.kwargs["headers"]["X-Api-Key"], self.api_key)
         self.assertEqual(headlines_call.kwargs["params"]["sources"], "test-source")
         self.assertNotIn("country", headlines_call.kwargs["params"])
         self.assertGreater(headlines_call.kwargs["timeout"][1], 0)
 
     @patch("app.request.requests.get")
     def test_publisher_directory_uses_supported_country_filter(self, get):
-        response = make_response({
-            "status": "ok",
-            "sources": [
-                {
-                    "id": "penerbit-uji",
-                    "name": "Penerbit Uji",
-                    "description": "Sumber berita untuk pengujian.",
-                    "url": "https://example.com/",
-                }
-            ],
-        })
+        response = make_response(
+            {
+                "status": "ok",
+                "sources": [
+                    {
+                        "id": "penerbit-uji",
+                        "name": "Penerbit Uji",
+                        "description": "Sumber berita untuk pengujian.",
+                        "url": "https://example.com/",
+                    }
+                ],
+            }
+        )
         get.return_value = response
 
         with self.app.app_context():
@@ -89,21 +92,22 @@ class NewsRequestTest(unittest.TestCase):
 
         self.assertEqual(sources[0].name, "Penerbit Uji")
         self.assertEqual(get.call_args.kwargs["params"]["country"], "id")
-        self.assertEqual(
-            get.call_args.kwargs["headers"]["X-Api-Key"], self.api_key
-        )
+        self.assertEqual(get.call_args.kwargs["headers"]["X-Api-Key"], self.api_key)
         self.assertNotIn("language", get.call_args.kwargs["params"])
 
     @patch("app.request.requests.get")
     def test_upstream_error_is_reported(self, get):
-        response = make_response({
-            "status": "error",
-            "message": "API key is invalid",
-        })
+        response = make_response(
+            {
+                "status": "error",
+                "message": "API key is invalid",
+            }
+        )
         get.return_value = response
 
-        with self.app.app_context(), self.assertRaisesRegex(
-            NewsAPIError, "menolak permintaan"
+        with (
+            self.app.app_context(),
+            self.assertRaisesRegex(NewsAPIError, "menolak permintaan"),
         ):
             techArticles()
 
@@ -142,10 +146,10 @@ class NewsRequestTest(unittest.TestCase):
                 "SECRET_KEY": "test-secret",
                 "REDIS_URL": "redis://localhost:6379/0",
                 "CACHE_REDIS_URL": "redis://localhost:6379/0",
+                "RATELIMIT_STORAGE_URI": "redis://localhost:6379/0",
+                "RATELIMIT_ENABLED": False,
                 "DATABASE_URL": "postgresql://test:test@localhost/newshub",
-                "SQLALCHEMY_DATABASE_URI": (
-                    "postgresql://test:test@localhost/newshub"
-                ),
+                "SQLALCHEMY_DATABASE_URI": ("postgresql://test:test@localhost/newshub"),
                 "CRON_SECRET": "test-cron-secret",
                 "SITE_URL": "https://newshub.example.test",
                 "CONTACT_EMAIL": "ops@example.test",
@@ -154,16 +158,15 @@ class NewsRequestTest(unittest.TestCase):
                 ),
                 "AGGREGATOR_CONTACT_EMAIL": "ops@example.test",
                 "ADMIN_USERNAME": "test-admin",
-                "ADMIN_PASSWORD_HASH": generate_password_hash(
-                    "test-only-password"
-                ),
+                "ADMIN_PASSWORD_HASH": generate_password_hash("test-only-password"),
                 "NEWS_API_KEY": self.api_key,
                 "NEWS_API_PRODUCTION_ALLOWED": False,
             },
         )
 
-        with app.app_context(), self.assertRaisesRegex(
-            NewsAPIError, "dinonaktifkan di production"
+        with (
+            app.app_context(),
+            self.assertRaisesRegex(NewsAPIError, "dinonaktifkan di production"),
         ):
             businessArticles()
 
@@ -171,23 +174,27 @@ class NewsRequestTest(unittest.TestCase):
 
     @patch("app.request.requests.get")
     def test_homepage_renders_normalized_article(self, get):
-        sources_response = make_response({
-            "status": "ok",
-            "sources": [{"id": "homepage-source", "name": "Test News"}],
-        })
-        articles_response = make_response({
-            "status": "ok",
-            "articles": [
-                {
-                    "source": {"name": "Test News"},
-                    "title": "A story from the homepage",
-                    "description": "A short summary.",
-                    "url": "https://example.com/home-story",
-                    "urlToImage": "",
-                    "publishedAt": "2025-01-02T03:04:05Z",
-                }
-            ],
-        })
+        sources_response = make_response(
+            {
+                "status": "ok",
+                "sources": [{"id": "homepage-source", "name": "Test News"}],
+            }
+        )
+        articles_response = make_response(
+            {
+                "status": "ok",
+                "articles": [
+                    {
+                        "source": {"name": "Test News"},
+                        "title": "A story from the homepage",
+                        "description": "A short summary.",
+                        "url": "https://example.com/home-story",
+                        "urlToImage": "",
+                        "publishedAt": "2025-01-02T03:04:05Z",
+                    }
+                ],
+            }
+        )
         get.side_effect = [sources_response, articles_response]
 
         page = self.client.get("/")
@@ -230,9 +237,7 @@ class NewsRequestTest(unittest.TestCase):
 
         with ExitStack() as stack:
             for _, fetcher_name in routes:
-                stack.enter_context(
-                    patch(f"app.views.{fetcher_name}", return_value=[])
-                )
+                stack.enter_context(patch(f"app.views.{fetcher_name}", return_value=[]))
 
             for path, _ in routes:
                 with self.subTest(path=path):
@@ -247,13 +252,16 @@ class NewsRequestTest(unittest.TestCase):
 
     def test_static_stylesheet_and_favicon_are_available(self):
         stylesheet = self.client.get("/static/assets/css/style.css")
+        screenshot = self.client.get("/static/assets/img/screenshot.PNG")
         favicon = self.client.get("/favicon.ico")
 
         try:
             self.assertEqual(stylesheet.status_code, 200)
+            self.assertEqual(screenshot.status_code, 200)
             self.assertEqual(favicon.status_code, 200)
         finally:
             stylesheet.close()
+            screenshot.close()
             favicon.close()
 
 

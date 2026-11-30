@@ -1,5 +1,5 @@
-import unittest
 import time
+import unittest
 from unittest.mock import Mock, patch
 
 import requests
@@ -9,7 +9,6 @@ from app.detik_scraper import DetikScraperError, get_detik_articles
 from app.extensions import cache
 from app.models import Articles, Sources
 from app.services.detik_rss import _cache_keys
-
 
 FEED_URL = "https://news.detik.com/rss"
 RSS_FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -134,9 +133,7 @@ class DetikScraperTest(unittest.TestCase):
         )
 
     @patch("app.services.http.requests.get")
-    def test_reports_network_failure_and_observes_minimum_fetch_interval(
-        self, get
-    ):
+    def test_reports_network_failure_and_observes_minimum_fetch_interval(self, get):
         request_starts = []
 
         def timeout_for_request(*args, **kwargs):
@@ -172,12 +169,11 @@ class DetikScraperTest(unittest.TestCase):
 
     @patch("app.services.http.requests.get")
     def test_disabled_feed_does_not_make_an_upstream_request(self, get):
-        disabled_app = create_app(
-            {"TESTING": True, "DETIK_FEED_ENABLED": False}
-        )
+        disabled_app = create_app({"TESTING": True, "DETIK_FEED_ENABLED": False})
 
-        with disabled_app.app_context(), self.assertRaisesRegex(
-            DetikScraperError, "dinonaktifkan"
+        with (
+            disabled_app.app_context(),
+            self.assertRaisesRegex(DetikScraperError, "dinonaktifkan"),
         ):
             get_detik_articles()
 

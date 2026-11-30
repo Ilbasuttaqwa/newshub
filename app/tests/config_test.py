@@ -2,8 +2,9 @@ import os
 import unittest
 from unittest.mock import patch
 
-from app import create_app
 from werkzeug.security import generate_password_hash
+
+from app import create_app
 
 
 def valid_production_config(**overrides):
@@ -11,6 +12,8 @@ def valid_production_config(**overrides):
         "SECRET_KEY": "test-secret",
         "REDIS_URL": "redis://localhost:6379/0",
         "CACHE_REDIS_URL": "redis://localhost:6379/0",
+        "RATELIMIT_STORAGE_URI": "redis://localhost:6379/0",
+        "RATELIMIT_ENABLED": False,
         "DATABASE_URL": "postgresql://test:test@localhost/newshub",
         "SQLALCHEMY_DATABASE_URI": "postgresql://test:test@localhost/newshub",
         "CRON_SECRET": "test-cron-secret",
@@ -45,9 +48,7 @@ class AppConfigTest(unittest.TestCase):
 
     def test_production_requires_runtime_secrets_and_redis(self):
         with patch.dict(os.environ, {}, clear=True):
-            with self.assertRaisesRegex(
-                RuntimeError, "SECRET_KEY, REDIS_URL"
-            ):
+            with self.assertRaisesRegex(RuntimeError, "SECRET_KEY, REDIS_URL"):
                 create_app(config_name="production")
 
     def test_production_rejects_enabled_newsapi_without_key(self):
@@ -77,6 +78,22 @@ class AppConfigTest(unittest.TestCase):
                 test_config=valid_production_config(
                     SITE_URL="http://newshub.example.test"
                 ),
+            )
+
+    def test_production_requires_redis_for_rate_limiting(self):
+        with self.assertRaisesRegex(
+            RuntimeError, "RATELIMIT_STORAGE_URI \\(production harus Redis\\)"
+        ):
+            create_app(
+                config_name="production",
+                test_config=valid_production_config(RATELIMIT_STORAGE_URI="memory://"),
+            )
+
+    def test_production_requires_a_sufficient_cron_secret(self):
+        with self.assertRaisesRegex(RuntimeError, "CRON_SECRET \\(minimal 16"):
+            create_app(
+                config_name="production",
+                test_config=valid_production_config(CRON_SECRET="short"),
             )
 
     def test_production_cannot_enable_unverified_detik_feed(self):
